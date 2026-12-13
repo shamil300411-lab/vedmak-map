@@ -13,6 +13,7 @@ import {
   getHeraldrySprite, getHeraldryCatalog
 } from "./realms.mjs";
 import { normHex, renderColorPickerHTML, bindColorPickers, getPickedColor, setPickedColor, clampWidth, renderWidthPickerHTML, bindWidthPickers, getPickedWidth } from "./inspector-ui.mjs";
+import { queryWarStateAt } from "./war-zones.mjs";
 
 const FALLBACK_STANDINGS_3 = {
   "-3": { label: "Вражда",          tone: "bad"  },
@@ -114,6 +115,7 @@ export function installBorders(ins) {
     const heroStandings = collectHeroFactionStandings(fac, contractsApi);
     const hasStandings = heroStandings.length > 0;
     const showHunt = canOpenMapHunt();
+    const realmWarState = queryWarStateAt({ realmId: realm.id, mapId });
     const realmWantedHtml = (() => {
       let enabled = false;
       try { enabled = Boolean(game.settings?.get?.("vedmak", "wantedHeat")); } catch { return ""; }
@@ -154,6 +156,7 @@ export function installBorders(ins) {
           <h3>${escHtml(realm.ru)}</h3>
           <div class="vm-ins-meta">
             <span class="vm-badge is-bloc" style="--bloc-c:${escHtml(realm.color || blocInfo.color)}">${escHtml(blocInfo.label)}</span>
+            ${realmWarState?.active ? `<span class="vm-badge vm-badge-war" title="${escHtml(realmWarState.label)}"><i class="fa-solid fa-khanda"></i> ${escHtml(realmWarState.label)}</span>` : ""}
             ${realm.custom ? `<span class="vm-badge">Область кампании</span>` : ""}
             ${realm.gmOnly ? `<span class="vm-badge gm">Только ведущему</span>` : ""}
           </div>
@@ -194,6 +197,7 @@ export function installBorders(ins) {
           ${showHunt ? `<button type="button" class="vm-btn gold" data-rlm-hunt title="Охота и рыбалка («Путь охотника») в этом крае"><i class="fa-solid fa-paw"></i> Охота / Рыбалка</button>` : ""}
           <button type="button" class="vm-btn" data-rlm-ping title="Поставить пинг на край (Shift — перенести камеры игроков)"><i class="fa-solid fa-bullseye"></i> Пинг</button>
           ${fac && game.vedmak?.contracts?.open ? `<button type="button" class="vm-btn" data-rlm-fac title="Открыть фракцию на Доске заказов"><i class="fa-solid fa-shield-halved"></i> Фракция</button>` : ""}
+          ${isGM() ? `<button type="button" class="vm-btn gold" data-rlm-snapshot title="Сделать состаренный снимок карты края в свиток или раздатку"><i class="fa-solid fa-camera-retro"></i> Снимок края</button>` : ""}
         </div>
         ${isGM() && realm.gmNotes ? `<div class="vm-section"><div class="vm-section-title">Секреты ведущего</div><div class="vm-gm-secret">${escHtml(realm.gmNotes)}</div></div>` : ""}
         ${isGM() ? `
@@ -285,6 +289,9 @@ export function installBorders(ins) {
     });
     inspectorEl.querySelector("[data-rlm-fac]")?.addEventListener("click", () => {
       if (fac) game.vedmak?.contracts?.open?.({ factionId: fac.id });
+    });
+    inspectorEl.querySelector("[data-rlm-snapshot]")?.addEventListener("click", () => {
+      ctx.captureSnapshot?.({ title: realm.ru, subtitle: blocInfo.label });
     });
     for (const btn of inspectorEl.querySelectorAll("[data-rlm-place]")) {
       btn.onclick = () => {

@@ -19,6 +19,7 @@ import { loadRealmsAssets, getCanonicalRealms, getEffectiveRealm, createRealmDra
 import { loadRoadsAssets, getRoadGroupById, createRoadDrawer } from "./roads.mjs";
 import { loadRiversAssets, getVisibleRivers, createRiverDrawer } from "./rivers.mjs";
 import { getVisibleHazards } from "./hazards.mjs";
+import { getVisibleWarZones } from "./war-zones.mjs";
 import { createRulerController, framePlannedRoute } from "./ruler.mjs";
 import {
   clearTokenSelection, hasTokenSelection, clearTokenMarkers,
@@ -231,6 +232,7 @@ export function createMapRuntime({ syncHandleVisibility, pendingPresets = [] } =
     refreshAllLayers: () => layersMgr.refreshAllLayers(),
     ensureAssetsLoading: () => ensureAssetsLoading(),
     showPingOnMap: payload => showPingOnMap(payload),
+    captureSnapshot: opts => captureSnapshot(opts),
     registerMapPreset,
     setActiveMap
   };
@@ -267,7 +269,7 @@ export function createMapRuntime({ syncHandleVisibility, pendingPresets = [] } =
     const { mapHostEl, curtainEl } = mapUI.getDom();
     mapHostEl?.classList.toggle("vm-crosshair", [
       "ping", "add-place", "add-personal", "add-party-pin", "draw-realm", "draw-edge", "draw-road", "draw-river",
-      "add-hazard", "add-chronicle", "add-token", "fog-reveal", "fog-hide", "select-tokens",
+      "add-hazard", "add-warzone", "add-chronicle", "add-token", "fog-reveal", "fog-hide", "select-tokens",
       "forest-plant", "forest-replace", "forest-clear", "sketch-draw", "sketch-erase"
     ].includes(mode));
     mapHostEl?.classList.toggle("vm-drag-mode", mode === "drag-places");
@@ -468,6 +470,7 @@ export function createMapRuntime({ syncHandleVisibility, pendingPresets = [] } =
       scaleUnit: () => activePreset().scaleUnit || "km",
       closeCurtain: () => closeCurtain(),
       showToast: (msg, icon) => mapUI.showMapToast(msg, icon),
+      captureSnapshot: opts => captureSnapshot(opts),
       openEncounter: (enc, opts) => inspector?.openEncounterModal?.(enc, opts),
       ruler: null,
       onSelectToken: tok => inspector?.showToken(tok),
@@ -518,11 +521,11 @@ export function createMapRuntime({ syncHandleVisibility, pendingPresets = [] } =
 
     map.addControl(new window.maplibregl.NavigationControl({ showCompass: true, showZoom: true }), "bottom-right");
 
-    inspector = createInspector(
-      curtainEl.querySelector("[data-vm-inspector]"),
-      curtainEl.querySelector("[data-vm-modal]"),
-      ctx
-    );
+    const insEl = curtainEl.querySelector("[data-vm-inspector]");
+    const modEl = curtainEl.querySelector("[data-vm-modal]");
+    inspector = createInspector(insEl, modEl, ctx);
+    inspector.showWarZone = wz => import("./inspector-events.mjs").then(m => m.showWarZoneStandalone(insEl, modEl, ctx, inspector, wz));
+    inspector.openWarZoneModal = opts => import("./inspector-events.mjs").then(m => m.openWarZoneModalStandalone(insEl, modEl, ctx, inspector, opts));
     ruler = createRulerController(map, curtainEl.querySelector("[data-vm-ruler-card]"), ctx);
     ctx.ruler = ruler;
 
@@ -712,6 +715,20 @@ export function createMapRuntime({ syncHandleVisibility, pendingPresets = [] } =
     return isOpen ? closeCurtain() : openCurtain();
   }
 
+  async function captureSnapshot(opts = {}) {
+    if (!isOpen) await openCurtain();
+    for (let i = 0; i < 45 && !mapReady; i++) await new Promise(r => setTimeout(r, 80));
+    if (!map) return null;
+    if (Number.isFinite(Number(opts.lng)) && Number.isFinite(Number(opts.lat))) {
+      map.jumpTo({
+        center: [Number(opts.lng), Number(opts.lat)],
+        zoom: Number.isFinite(Number(opts.zoom)) ? Number(opts.zoom) : Math.max(map.getZoom(), 6.2)
+      });
+    }
+    const { captureAndOpenSnapshotModal } = await import("./map-snapshot.mjs");
+    return captureAndOpenSnapshotModal(map, host, opts);
+  }
+
   async function focusMapTarget(target) {
     if (!target || !Number.isFinite(Number(target.lng)) || !Number.isFinite(Number(target.lat))) return false;
     if (target.mapId && target.mapId !== activeMapId) {
@@ -728,6 +745,9 @@ export function createMapRuntime({ syncHandleVisibility, pendingPresets = [] } =
     } else if (target.kind === "hazard") {
       const full = (target.item?.id && getVisibleHazards(activeMapId).find(h => h.id === target.item.id)) || target.item;
       inspector?.showHazard?.(full);
+    } else if (target.kind === "warZone") {
+      const full = (target.item?.id && getVisibleWarZones(activeMapId).find(w => w.id === target.item.id)) || target.item;
+      inspector?.showWarZone?.(full);
     } else if (target.kind === "realm") {
       const rid = target.item?.id || target.id;
       const full = (rid ? getEffectiveRealm(rid, null, activeMapId) : null) || target.item;
@@ -742,7 +762,10 @@ export function createMapRuntime({ syncHandleVisibility, pendingPresets = [] } =
     await ensureAssetsLoading();
     const places = getAllVisiblePlaces(activeMapId);
     if (uuid) {
-      const byPlace = places.find(p => p.actorUuid === uuid || p.sceneUuid === uuid || p.journalUuid === uuid);
+      const byPlace = places.find(p =>
+        p.actorUuid === uuid || p.sceneUuid === uuid || p.journalUuid === uuid
+        || (Array.isArray(p.tomeUuids) && p.tomeUuids.includes(uuid))
+      );
       if (byPlace) return focusMapTarget({ kind: "place", item: byPlace, lng: byPlace.lng, lat: byPlace.lat, label: byPlace.ru });
       // Игроку — только фишки, которые он видит на карте (не gmOnly и не под туманом), иначе поиск выдаёт врагов.
       const tok = getMapSlice("tokens", activeMapId).find(t => isVisibleToUser(t)
@@ -855,6 +878,7 @@ export function createMapRuntime({ syncHandleVisibility, pendingPresets = [] } =
     refreshAllLayers: () => layersMgr.refreshAllLayers(),
     handleStoreKeyChanged: key => layersMgr.handleStoreKeyChanged(key),
     showPingOnMap,
+    captureSnapshot,
     handleSyncView,
     focusMapTarget,
     focusByLookup,

@@ -13,6 +13,7 @@ import {
 import { getAllVisiblePlaces } from "./places.mjs";
 import { getCanonicalRealms, getEffectiveRealm } from "./realms.mjs";
 import { getVisibleHazards } from "./hazards.mjs";
+import { getVisibleWarZones, WAR_ZONE_KINDS } from "./war-zones.mjs";
 import { getVisibleChronicle } from "./chronicle.mjs";
 import { isPointFoggedForUser } from "./fog.mjs";
 import { framePlannedRoute, frameProposedRoute, approveProposalWithWaypoints } from "./ruler.mjs";
@@ -231,6 +232,7 @@ export function createMapUI(host) {
       "draw-road":     { text: roadMsg, finish: true, undo: true },
       "draw-river":    { text: riverMsg, finish: true, undo: true },
       "add-hazard":    { text: "Кликните центр очага угрозы или ведьмачьего заказа.", finish: false },
+      "add-warzone":   { text: "Кликните на карте центр новой зоны фронта, осады, блокады или оккупации.", finish: false },
       "add-chronicle": { text: "Кликните место события для новой записи летописи.", finish: false },
       "add-token":     { text: "Кликните на карте, куда поставить фишку актёра (или перетащите актёра из списка).", finish: false },
       "fog-reveal":    { text: "Кисть разведки: кликайте по карте, чтобы открывать земли от тумана войны.", finish: false },
@@ -455,6 +457,7 @@ export function createMapUI(host) {
                 <button type="button" class="vm-btn" data-toggle="showHeraldry" title="Геральдические щиты государств"><i class="fa-solid fa-shield-halved"></i> Гербы</button>
                 <button type="button" class="vm-btn" data-toggle="dropCaps" title="Золотые ведьмачьи буквицы столиц"><i class="fa-solid fa-font"></i> Буквицы</button>
                 <button type="button" class="vm-btn" data-toggle="showHazards" title="Очаги угроз и заказы"><i class="fa-solid fa-skull"></i> Угрозы</button>
+                <button type="button" class="vm-btn" data-toggle="showWarZones" title="Тактические зоны фронта, осады, блокады и оккупации"><i class="fa-solid fa-khanda"></i> Фронт</button>
                 <button type="button" class="vm-btn" data-toggle="showTokens" title="Фишки отряда и актёров"><i class="fa-solid fa-users"></i> Фишки</button>
                 <button type="button" class="vm-btn" data-toggle="showKingdom" title="Живые поселения, караваны и осады системы «Ведьмак»"><i class="fa-solid fa-crown"></i> Владения</button>
                 <button type="button" class="vm-btn" data-toggle="showChronicle" title="Летопись кампании"><i class="fa-solid fa-feather-pointed"></i> Летопись</button>
@@ -501,6 +504,7 @@ export function createMapUI(host) {
                     <button type="button" class="vm-btn" data-mode-btn="draw-river" title="Нарисовать реку, ручей или канал (автоматически ставит мосты и прорубает лес)"><i class="fa-solid fa-water"></i> + Река</button>
                     <button type="button" class="vm-btn" data-mode-btn="forest-plant" title="Кисть деревьев: посадка 3/4-лесов и вырубка просек"><i class="fa-solid fa-tree"></i> Лес + / −</button>
                     <button type="button" class="vm-btn" data-mode-btn="add-hazard" title="Поставить очаг угрозы или ведьмачий заказ"><i class="fa-solid fa-radiation"></i> + Угроза</button>
+                    <button type="button" class="vm-btn" data-mode-btn="add-warzone" title="Поставить динамическую зону фронта, осады, блокады или оккупации"><i class="fa-solid fa-khanda"></i> + Фронт</button>
                     <button type="button" class="vm-btn" data-mode-btn="add-token" title="Выставить фишку актёра или отряда"><i class="fa-solid fa-user-plus"></i> + Фишка</button>
                     <button type="button" class="vm-btn" data-mode-btn="add-chronicle" title="Добавить запись в летопись похода"><i class="fa-solid fa-scroll"></i> + Летопись</button>
                     <button type="button" class="vm-btn" data-act-fog title="Туман войны и кисть открытия земель"><i class="fa-solid fa-cloud-moon"></i> Туман войны</button>
@@ -509,6 +513,9 @@ export function createMapUI(host) {
                     <button type="button" class="vm-btn" data-act-undo disabled title="Отменить последнее изменение карты (Ctrl+Z)"><i class="fa-solid fa-rotate-left"></i> Отменить</button>
                     <button type="button" class="vm-btn" data-act-redo disabled title="Вернуть отменённое изменение (Ctrl+Y)"><i class="fa-solid fa-rotate-right"></i> Вернуть</button>
                   </div>
+                  <button type="button" class="vm-btn gold vm-btn-wide" data-act-snapshot title="Сделать состаренный ведьмачий снимок карты региона для свитка, фолианта или раздатки">
+                    <i class="fa-solid fa-camera-retro"></i> Снимок карты
+                  </button>
                   <button type="button" class="vm-btn vm-btn-wide" data-act-advance-patrols title="Продвинуть все патрули и караваны на карте на 1 день пути">
                     <i class="fa-solid fa-arrows-spin"></i> Патрули / караваны (+1 дн.)
                   </button>
@@ -643,6 +650,7 @@ export function createMapUI(host) {
     curtainEl.querySelector("[data-act-undo]")?.addEventListener("click", () => host.runMapUndo());
     curtainEl.querySelector("[data-act-redo]")?.addEventListener("click", () => host.runMapRedo());
     curtainEl.querySelector("[data-act-chronicle-feed]")?.addEventListener("click", () => host.getInspector()?.openChronicleFeedModal());
+    curtainEl.querySelector("[data-act-snapshot]")?.addEventListener("click", () => host.captureSnapshot?.());
     curtainEl.querySelector("[data-act-advance-patrols]")?.addEventListener("click", async () => {
       if (!isGM()) return;
       const res = await advancePatrolTokens(1, host.getMapId());
@@ -731,6 +739,19 @@ export function createMapUI(host) {
           });
         }
       }
+      for (const wz of getVisibleWarZones(mapId)) {
+        if (String(wz.name || "").toLowerCase().includes(query) || String(wz.desc || "").toLowerCase().includes(query)) {
+          const kLbl = WAR_ZONE_KINDS[wz.kind]?.label ?? "Зона фронта";
+          hits.push({
+            kind: "warZone",
+            label: wz.name,
+            sub: `${kLbl} · накал ${wz.intensity || 2}/3`,
+            lng: wz.lng,
+            lat: wz.lat,
+            item: gm ? wz : sanitizeForUser(wz)
+          });
+        }
+      }
       for (const ch of getVisibleChronicle(mapId)) {
         if (!gm && Number.isFinite(Number(ch.lng)) && Number.isFinite(Number(ch.lat)) && isPointFoggedForUser(Number(ch.lng), Number(ch.lat), mapId)) continue;
         if (String(ch.title || "").toLowerCase().includes(query) || String(ch.text || "").toLowerCase().includes(query)) {
@@ -771,6 +792,7 @@ export function createMapUI(host) {
             else if (h.kind === "realm") host.getInspector()?.showRealm(h.item);
             else if (h.kind === "token") host.getInspector()?.showToken(h.item);
             else if (h.kind === "hazard") host.getInspector()?.showHazard(h.item);
+            else if (h.kind === "warZone") host.getInspector()?.showWarZone?.(h.item);
             else if (h.kind === "chronicle") host.getInspector()?.showChronicle(h.item);
             else if (h.kind === "actor") h.item?.sheet?.render({ force: true });
           };

@@ -15,7 +15,8 @@ import {
 } from "./realms.mjs";
 import { getRoadGroupById, findRoadAtPoint } from "./roads.mjs";
 import { findRiverAtPoint } from "./rivers.mjs";
-import { getVisibleHazards, HAZARD_CATEGORIES } from "./hazards.mjs";
+import { getVisibleHazards, HAZARD_CATEGORIES, getHazardEffectiveThreat } from "./hazards.mjs";
+import { getVisibleWarZones, WAR_ZONE_KINDS, WAR_ZONE_CONTROLLERS } from "./war-zones.mjs";
 import { getVisibleChronicle } from "./chronicle.mjs";
 import {
   getPartyMapPosition, movePartyTokensWithRealm, clearTokenSelection, hasTokenSelection, wasRecentMarqueeSelection
@@ -150,6 +151,8 @@ export function bindHoverTooltips(m, host) {
     ...PLACE_INTERACTIVE_LAYERS,
     "vm-hazards-fill",
     "vm-chronicle-pts",
+    "vm-war-zones-label",
+    "vm-war-zones-fill",
     "vm-realms-heraldry",
     "vm-realms-labels",
     "vm-realms-labels-plain"
@@ -225,7 +228,8 @@ export function bindHoverTooltips(m, host) {
     if (hitHz) {
       const h = getVisibleHazards(activeMapId).find(x => x.id === hitHz.properties.id);
       if (h) {
-        const key = `h:${h.id}`;
+        const eff = getHazardEffectiveThreat(h, activeMapId);
+        const key = `h:${h.id}:${eff.boost}`;
         if (key !== lastId) {
           lastId = key;
           const cat = HAZARD_CATEGORIES[h.category] ?? HAZARD_CATEGORIES.monster;
@@ -234,7 +238,7 @@ export function bindHoverTooltips(m, host) {
               <span class="vm-ht-ico is-badge" style="color:${cat.color}"><i class="fa-solid ${escHtml(cat.icon || "fa-skull")}"></i></span>
               <div class="vm-ht-txt">
                 <b>${escHtml(h.name)}</b>
-                <small>${escHtml(cat.label)} · ${escHtml(h.threat)} (${h.radiusKm} км)</small>
+                <small>${escHtml(cat.label)} · ${escHtml(h.threat)} (${h.radiusKm} км)${eff.boost > 0 ? ` · ⚔ +${eff.boost}` : ""}</small>
               </div>
             </div>
             ${formatPartyEtaHtml(activeMapId, h.lng, h.lat)}
@@ -260,6 +264,31 @@ export function bindHoverTooltips(m, host) {
                 <small>${escHtml(ev.dateLabel || "Летопись кампании")}</small>
               </div>
             </div>
+          `;
+        }
+        positionHoverTip(hoverTipEl, stageEl, e.point.x, e.point.y);
+        return;
+      }
+    }
+
+    const hitWz = hits.find(f => f.layer?.id === "vm-war-zones-label" || f.layer?.id === "vm-war-zones-fill");
+    if (hitWz) {
+      const wz = getVisibleWarZones(activeMapId).find(x => x.id === hitWz.properties.id);
+      if (wz) {
+        const key = `wz:${wz.id}`;
+        if (key !== lastId) {
+          lastId = key;
+          const kMeta = WAR_ZONE_KINDS[wz.kind] ?? WAR_ZONE_KINDS.frontline;
+          const cMeta = WAR_ZONE_CONTROLLERS[wz.controller] ?? WAR_ZONE_CONTROLLERS.contested;
+          hoverTipEl.innerHTML = `
+            <div class="vm-ht-row">
+              <span class="vm-ht-ico is-badge" style="color:${escHtml(cMeta.stroke)}"><i class="fa-solid ${escHtml(kMeta.icon)}"></i></span>
+              <div class="vm-ht-txt">
+                <b>${escHtml(wz.name)}</b>
+                <small>${escHtml(kMeta.label)} · ${escHtml(cMeta.short)} · Накал ${wz.intensity || 2}/3 (${wz.radiusKm || 90} км)</small>
+              </div>
+            </div>
+            ${formatPartyEtaHtml(activeMapId, wz.lng, wz.lat)}
           `;
         }
         positionHoverTip(hoverTipEl, stageEl, e.point.x, e.point.y);
@@ -343,7 +372,9 @@ export function bindContextMenu(m, host) {
           })() : ""}
           <button type="button" class="vm-ctx-item" data-ctx="add-place"><i class="fa-solid fa-chess-rook"></i><span>Новое поселение здесь</span></button>
           <button type="button" class="vm-ctx-item" data-ctx="add-hazard"><i class="fa-solid fa-radiation"></i><span>Новый очаг угрозы здесь</span></button>
+          <button type="button" class="vm-ctx-item" data-ctx="add-warzone"><i class="fa-solid fa-khanda"></i><span>Новая зона фронта здесь</span></button>
           <button type="button" class="vm-ctx-item" data-ctx="add-chronicle"><i class="fa-solid fa-feather-pointed"></i><span>Запись летописи здесь</span></button>
+          <button type="button" class="vm-ctx-item gold" data-ctx="snapshot"><i class="fa-solid fa-camera-retro"></i><span>Снимок состаренной карты</span></button>
           <button type="button" class="vm-ctx-item" data-ctx="sync-view"><i class="fa-solid fa-eye"></i><span>Показать этот вид всем игрокам</span></button>
         ` : ""}
       </div>
@@ -406,7 +437,15 @@ export function bindContextMenu(m, host) {
         }
         else if (act === "add-place") inspector?.openPlaceModal?.({ lng, lat, personal: false });
         else if (act === "add-hazard") inspector?.openHazardModal?.({ lng, lat });
+        else if (act === "add-warzone") inspector?.openWarZoneModal?.({ lng, lat });
         else if (act === "add-chronicle") inspector?.openChronicleModal?.({ lng, lat });
+        else if (act === "snapshot") {
+          host.captureSnapshot?.({
+            title: targetPlace?.ru || realm?.ru || headerTitle,
+            subtitle: (targetPlace && realm?.ru) ? realm.ru : "",
+            place: targetPlace || null
+          });
+        }
         else if (act === "sync-view") {
           const c = m.getCenter();
           emitSyncView({ lng: c.lng, lat: c.lat, zoom: m.getZoom(), bearing: m.getBearing(), pitch: m.getPitch(), mapId: activeMapId });
@@ -472,6 +511,11 @@ export function bindMapClickHandler(m, host) {
       inspector.openHazardModal({ lng, lat });
       return;
     }
+    if (mode === "add-warzone") {
+      host.setMode("browse");
+      inspector.openWarZoneModal?.({ lng, lat });
+      return;
+    }
     if (mode === "add-chronicle") {
       host.setMode("browse");
       inspector.openChronicleModal({ lng, lat });
@@ -525,6 +569,12 @@ export function bindMapClickHandler(m, host) {
       if (hz) { inspector.showHazard(hz); return; }
     }
 
+    const hitWzLbl = safeQueryFeatures(m, e.point, ["vm-war-zones-label"])[0];
+    if (hitWzLbl) {
+      const wz = getVisibleWarZones(activeMapId).find(x => x.id === hitWzLbl.properties.id);
+      if (wz) { inspector.showWarZone?.(wz); return; }
+    }
+
     // Быстрая математическая проверка рек, трактов и морских путей (точность в CSS-пикселях, 0 невидимых WebGL hit-слоёв!)
     const kmPerPx = (156.54 * Math.max(0.3, Math.cos((lat * Math.PI) / 180))) / (2 ** m.getZoom());
     const hitTolKm = Math.max(1.2, Math.min(34, kmPerPx * 8.5));
@@ -546,6 +596,12 @@ export function bindMapClickHandler(m, host) {
     if (hitBorder && hitBorder.properties?.id) {
       const ed = getEffectiveEdge(hitBorder.properties.id, null, activeMapId);
       if (ed) { inspector.showBorderEdge(ed); return; }
+    }
+
+    const hitWzFill = safeQueryFeatures(m, e.point, ["vm-war-zones-fill"])[0];
+    if (hitWzFill) {
+      const wz = getVisibleWarZones(activeMapId).find(x => x.id === hitWzFill.properties.id);
+      if (wz) { inspector.showWarZone?.(wz); return; }
     }
 
     if (getViewPrefs().bordersMode !== "off") {

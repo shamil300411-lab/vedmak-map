@@ -67,6 +67,25 @@ export function getPartyPins(mapId = DEFAULT_MAP_ID) {
   return getMapSlice("partyPins", mapId);
 }
 
+function sanitizeTomeUuids(raw, user = null) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  const seen = new Set();
+  for (const item of raw) {
+    const s = String(item ?? "").trim();
+    if (!s || s.length > 140 || /[<>"'\u0000-\u001f]/.test(s) || seen.has(s)) continue;
+    if (!/^(?:JournalEntry|Compendium)\./.test(s)) continue;
+    if (user && !user.isGM && typeof fromUuidSync === "function") {
+      const doc = fromUuidSync(s);
+      if (doc && doc.testUserPermission?.(user, "OBSERVER") === false) continue;
+    }
+    seen.add(s);
+    out.push(s);
+    if (out.length >= 24) break;
+  }
+  return out;
+}
+
 export async function upsertPartyPin(pin, mapId = DEFAULT_MAP_ID) {
   const pt = clampCoord(pin?.lng, pin?.lat, 4);
   if (!pt) return null;
@@ -79,6 +98,7 @@ export async function upsertPartyPin(pin, mapId = DEFAULT_MAP_ID) {
     lng: pt[0],
     lat: pt[1],
     desc: String(pin.desc ?? ""),
+    tomeUuids: sanitizeTomeUuids(pin.tomeUuids, game.user),
     authorId: String(pin.authorId || game.user?.id || ""),
     authorName: String(pin.authorName || game.user?.name || "Игрок"),
     partyPin: true
@@ -442,7 +462,7 @@ export function emitMapPing({ lng, lat, mapId = DEFAULT_MAP_ID, pull = false } =
 /* Аудит R3 (SEC-1, MAP-1): автор сообщения — только от сервера Foundry (второй аргумент), id карты проверяется,
    а запись среза «прочитать — изменить — записать» идёт по очереди на ключ «срез:карта». */
 const FORBIDDEN_MAP_IDS = new Set(["__proto__", "constructor", "prototype"]);
-const KNOWN_SLICES = ["tokens", "places", "sketches", "partyPins", "fog", "hazards", "plannedRoute"];
+const KNOWN_SLICES = ["tokens", "places", "sketches", "partyPins", "fog", "hazards", "warZones", "plannedRoute"];
 function safeMapId(raw) {
   const id = String(raw || DEFAULT_MAP_ID);
   if (id === DEFAULT_MAP_ID) return id;
@@ -600,6 +620,7 @@ export function registerSocketHandler() {
           lng: pt[0],
           lat: pt[1],
           desc: String(pin.desc ?? "").slice(0, 1200),
+          tomeUuids: sanitizeTomeUuids(pin.tomeUuids, user),
           authorId: existing?.authorId || user.id,
           authorName: existing?.authorName || user.name || "Игрок",
           partyPin: true

@@ -4000,6 +4000,454 @@ body.vm-map-open #vedmak-map-handle {
   }
 }
 
+/* ─── Зоны фронта, Рынок, Праздники, Привязка фолиантов и Снимок карты (PLAN 4.368) ─── */
+.vm-badge.vm-badge-war {
+  background-color: #321611;
+  border-color: rgba(208, 86, 62, 0.56);
+  color: #f6c8bc;
+}
+.vm-badge.vm-badge-war i {
+  color: #ee8268;
+  margin-right: 3px;
+}
+.vm-wz-inline-warn {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.vm-wz-impact-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.vm-wz-impact-cell {
+  padding: 6px 8px;
+  border-radius: 2px;
+  background-color: var(--vm-well);
+  border: 1px solid #040405;
+  box-shadow: var(--vm-sink-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.vm-wz-impact-cell small {
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--vm-dim);
+}
+.vm-wz-impact-cell b {
+  font: 600 12.5px/1.2 var(--vm-font-body);
+  color: var(--vm-silver);
+}
+.vm-wz-impact-cell b.is-bad { color: #f0a18e; }
+.vm-wz-impact-cell b.is-ok { color: #9fd19e; }
+.vm-wz-quick-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: 2px;
+  background-color: var(--vm-well);
+  border: 1px solid #040405;
+  box-shadow: var(--vm-sink-sm);
+}
+.vm-wz-quick-lbl {
+  font-size: 11px;
+  color: var(--vm-dim);
+}
+
+/* Рынок и торговля поселения */
+.vm-mkt-card {
+  padding: 8px 9px;
+  border-radius: 2px;
+  background-color: var(--vm-panel);
+  background-image: linear-gradient(180deg, rgba(255, 245, 225, 0.045), rgba(0, 0, 0, 0.22)), var(--vm-s-plate);
+  background-size: 100% 100%, 512px 512px;
+  background-blend-mode: normal;
+  border: 1px solid var(--vm-edge);
+  box-shadow: var(--vm-lift-sm), inset 0 0 0 1px rgba(201, 163, 82, 0.14);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.vm-mkt-card .vm-section-title,
+.vm-fest-card .vm-section-title,
+.vm-tomes-card .vm-section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 0;
+}
+.vm-mkt-card .vm-section-title i,
+.vm-fest-card .vm-section-title i,
+.vm-tomes-card .vm-section-title i {
+  color: var(--vm-gold);
+  margin-right: 4px;
+}
+.vm-mkt-summary {
+  font-size: 10.5px;
+  color: var(--vm-dim);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.vm-mkt-summary b { color: var(--vm-gold-lite); }
+.vm-mkt-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.vm-mkt-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 2px;
+  font-size: 10.5px;
+  line-height: 1.3;
+  background-color: var(--vm-well);
+  border: 1px solid #040405;
+  box-shadow: var(--vm-sink-sm);
+  color: var(--vm-ink);
+}
+.vm-mkt-chip.t-danger {
+  background-color: #291310;
+  border-color: rgba(204, 78, 54, 0.56);
+  color: #f5c3b6;
+}
+.vm-mkt-chip.t-warn {
+  background-color: #281f11;
+  border-color: rgba(214, 158, 66, 0.52);
+  color: #f3dba7;
+}
+.vm-mkt-chip.t-ok {
+  background-color: #142417;
+  border-color: rgba(114, 166, 118, 0.52);
+  color: #bfe0be;
+}
+.vm-mkt-chip.t-muted {
+  color: var(--vm-dim);
+}
+.vm-mkt-notes {
+  margin: 0;
+  padding: 5px 7px;
+  border-radius: 2px;
+  background-color: var(--vm-well);
+  border: 1px solid #040405;
+  box-shadow: var(--vm-sink-sm);
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: #d7cfbe;
+  font-style: italic;
+}
+.vm-mkt-sub {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--vm-dim);
+  margin-top: 2px;
+}
+.vm-mkt-profiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+/* Праздники и ярмарки */
+.vm-fest-card {
+  padding: 8px 9px;
+  border-radius: 2px;
+  background-color: var(--vm-panel);
+  background-image: linear-gradient(180deg, rgba(255, 245, 225, 0.04), rgba(0, 0, 0, 0.22)), var(--vm-s-plate);
+  background-size: 100% 100%, 512px 512px;
+  background-blend-mode: normal;
+  border: 1px solid var(--vm-edge);
+  box-shadow: var(--vm-lift-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.vm-fest-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 2px;
+  background-color: var(--vm-well);
+  border: 1px solid #040405;
+  box-shadow: var(--vm-sink-sm);
+}
+.vm-fest-row.is-today {
+  background-color: #241d12;
+  border-color: rgba(212, 174, 96, 0.54);
+  box-shadow: var(--vm-sink-sm), inset 0 0 0 1px rgba(240, 214, 143, 0.14);
+}
+.vm-fest-ico {
+  width: 26px;
+  height: 26px;
+  flex: none;
+  border-radius: 2px;
+  display: grid;
+  place-items: center;
+  background-color: #191a1e;
+  border: 1px solid rgba(201, 163, 82, 0.34);
+  color: var(--vm-gold-lite);
+  font-size: 12px;
+}
+.vm-fest-meta {
+  min-width: 0;
+  flex: 1;
+}
+.vm-fest-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.vm-fest-head b {
+  font: 600 12.5px/1.2 var(--vm-font-body);
+  color: var(--vm-silver);
+}
+.vm-fest-tag {
+  padding: 1px 6px;
+  border-radius: 2px;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background-color: rgba(201, 163, 82, 0.2);
+  border: 1px solid rgba(218, 182, 102, 0.5);
+  color: #f6e1aa;
+}
+.vm-fest-tag.is-soon {
+  background-color: rgba(255, 245, 225, 0.06);
+  border-color: rgba(201, 163, 82, 0.25);
+  color: #cfc5b0;
+  text-transform: none;
+  letter-spacing: 0.02em;
+}
+.vm-fest-meta p {
+  margin: 3px 0 0;
+  font-size: 11.5px;
+  line-height: 1.38;
+  color: #cfc8b8;
+}
+.vm-fest-empty {
+  font-size: 11px;
+  color: var(--vm-dim);
+}
+
+/* Привязанные ведьмачьи фолианты, свитки и таблички */
+.vm-tomes-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.vm-tome-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.vm-tome-row {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 7px;
+  border-radius: 2px;
+  background-color: var(--vm-well);
+  border: 1px solid #040405;
+  box-shadow: var(--vm-sink-sm), inset 0 0 0 1px rgba(201, 163, 82, 0.14);
+}
+#vedmak-continent-curtain .vm-tome-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 26px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: var(--vm-silver);
+  text-align: left;
+  cursor: var(--cursor-pointer, pointer);
+}
+#vedmak-continent-curtain .vm-tome-main:hover b {
+  color: var(--vm-gold-lite);
+}
+.vm-tome-main i {
+  width: 22px;
+  text-align: center;
+  font-size: 13px;
+  color: var(--vm-gold);
+  flex: none;
+}
+.vm-tome-txt {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.vm-tome-txt b {
+  font: 600 12px/1.2 var(--vm-font-body);
+  color: var(--vm-silver);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vm-tome-txt small {
+  font-size: 10.5px;
+  color: var(--vm-dim);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vm-tome-acts {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+  border-top: 1px solid rgba(255, 240, 215, 0.06);
+}
+.vm-tome-empty {
+  font-size: 11px;
+  color: var(--vm-dim);
+}
+.vm-tome-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-height: 24px;
+  padding: 5px 6px;
+  border-radius: 2px;
+  background-color: var(--vm-well);
+  border: 1px solid #040405;
+  box-shadow: var(--vm-sink-sm);
+}
+.vm-tome-none {
+  font-size: 11px;
+  color: var(--vm-dim);
+  align-self: center;
+}
+.vm-tome-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 6px;
+  border-radius: 2px;
+  background-color: #212228;
+  border: 1px solid rgba(201, 163, 82, 0.34);
+  font-size: 11.5px;
+  color: var(--vm-silver);
+}
+.vm-tome-chip i { color: var(--vm-gold); font-size: 10.5px; }
+#vedmak-continent-curtain .vm-tome-chip button {
+  height: auto;
+  min-height: 0;
+  width: auto;
+  padding: 0 2px;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  color: #e49884;
+  font-size: 13px;
+  line-height: 1;
+  cursor: var(--cursor-pointer, pointer);
+}
+.vm-tome-pick-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 5px;
+}
+.vm-tome-pick-row select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* Модалка «Снимок состаренной карты» */
+.vm-snap-modal {
+  width: min(760px, calc(100vw - 28px));
+}
+.vm-snap-preview-wrap {
+  border-radius: 2px;
+  overflow: hidden;
+  background-color: #110d09;
+  border: 1px solid var(--vm-edge);
+  box-shadow: var(--vm-sink-sm), inset 0 0 0 1px rgba(201, 163, 82, 0.24);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-height: 290px;
+}
+.vm-snap-preview {
+  display: block;
+  max-width: 100%;
+  max-height: 288px;
+  object-fit: contain;
+}
+.vm-snap-opts-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  align-items: center;
+}
+.vm-snap-dest-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 4px;
+}
+.vm-snap-dest-card {
+  padding: 9px 10px;
+  border-radius: 2px;
+  background-color: var(--vm-panel);
+  background-image: linear-gradient(180deg, rgba(255, 245, 225, 0.045), rgba(0, 0, 0, 0.24)), var(--vm-s-plate);
+  background-size: 100% 100%, 512px 512px;
+  background-blend-mode: normal;
+  border: 1px solid var(--vm-edge);
+  box-shadow: var(--vm-lift-sm), inset 0 0 0 1px rgba(201, 163, 82, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.vm-snap-dest-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--vm-silver);
+}
+.vm-snap-dest-head i { color: var(--vm-gold); }
+.vm-snap-dest-card p {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.38;
+  color: var(--vm-dim);
+  flex: 1 1 auto;
+}
+.vm-snap-dest-card select {
+  width: 100%;
+  min-width: 0;
+}
+.vm-snap-status {
+  min-height: 16px;
+  font-size: 11.5px;
+  color: var(--vm-gold-lite);
+}
+.vm-snap-status.is-err { color: #f0a18e; }
+@media (max-width: 720px) {
+  .vm-snap-dest-grid { grid-template-columns: 1fr; }
+}
+body.vd-lite .vm-mkt-card,
+body.vd-lite .vm-fest-card,
+body.vd-lite .vm-snap-dest-card {
+  background-image: none;
+}
+
 /* ─── Адаптивная компоновка панелей на экранах 1024–1280px (без наложений панели, линейки и инспектора) ─── */
 @media (max-width: 1280px) {
   #vedmak-continent-curtain {

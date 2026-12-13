@@ -3,9 +3,10 @@
  * политическому блоку, сезону, погоде и времени суток из календаря системы vedmak.
  */
 
-import { isGM, escHtml, vedmakDate, vedmakWeather } from "./store.mjs";
+import { DEFAULT_MAP_ID, isGM, escHtml, vedmakDate, vedmakWeather } from "./store.mjs";
 import { probeTerrain } from "./places.mjs";
 import { findRealmAtPoint } from "./realms.mjs";
+import { queryWarStateAt } from "./war-zones.mjs";
 
 const TABLES = {
   frontline: [
@@ -76,21 +77,28 @@ const NILFGAARD_REALM_IDS = new Set([
 
 const EAST_REALM_IDS = new Set(["korath", "zerrikania", "haakland", "ofir"]);
 
-export function detectEncounterBiome(lng, lat, { crossesFront = false, paceKey = "ride", realmId = "", realmName = "", biomeKey = "" } = {}) {
-  if (crossesFront) return { key: "frontline", label: "Линия фронта" };
-  if (paceKey === "ship") return { key: "sea_skellige", label: "Морской путь / Скеллиге" };
+export function detectEncounterBiome(lng, lat, { crossesFront = false, paceKey = "ride", realmId = "", realmName = "", biomeKey = "", mapId = DEFAULT_MAP_ID } = {}) {
+  const warState = queryWarStateAt({ lng, lat, realmId, mapId });
+  if (crossesFront) return { key: "frontline", label: warState?.zones?.[0]?.name || "Линия фронта", warState };
+  if (warState?.active && (warState.zones?.length > 0 || warState.nearWarHazard)) {
+    const zName = warState.zones?.[0]?.name || warState.nearWarHazard?.name || "Линия фронта";
+    if (paceKey !== "ship" || warState.status === "blockade") {
+      return { key: warState.encounterTable || "frontline", label: zName, warState };
+    }
+  }
+  if (paceKey === "ship") return { key: "sea_skellige", label: "Морской путь / Скеллиге", warState };
   const realm = findRealmAtPoint(lng, lat) || (realmId ? { id: realmId, ru: realmName || "" } : null);
-  if (biomeKey && TABLES[biomeKey]) return { key: biomeKey, label: realm?.ru || biomeKey };
+  if (biomeKey && TABLES[biomeKey]) return { key: biomeKey, label: realm?.ru || biomeKey, warState };
   const probe = probeTerrain(lng, lat);
   if (probe.land < 0.35 || realm?.id === "skellige" || realm?.id === "hannu") {
-    return { key: "sea_skellige", label: realm?.ru || "Море и острова Скеллиге" };
+    return { key: "sea_skellige", label: realm?.ru || "Море и острова Скеллиге", warState };
   }
   if (realm?.bloc === "east" || realm?.bloc === "ofir" || EAST_REALM_IDS.has(realm?.id) || probe.arid > 0.45) {
-    return { key: "desert_east", label: realm?.ru || "Корат, Зеррикания и Офир" };
+    return { key: "desert_east", label: realm?.ru || "Корат, Зеррикания и Офир", warState };
   }
-  if (probe.mtn > 0.45 || realm?.id === "mahakam") return { key: "mountains", label: realm?.ru || "Горный перевал" };
+  if (probe.mtn > 0.45 || realm?.id === "mahakam") return { key: "mountains", label: realm?.ru || "Горный перевал", warState };
   if (realm?.bloc === "nilfgaard" || NILFGAARD_REALM_IDS.has(realm?.id)) {
-    return { key: "south_empire", label: realm?.ru || "Империя Нильфгаард и Туссент" };
+    return { key: "south_empire", label: realm?.ru || "Империя Нильфгаард и Туссент", warState };
   }
   const contBiome = biomeKey || game.vedmak?.continent?.detectContinentBiome?.(lng, lat, realm?.id ?? "") || "";
   const mappedKey = CONTINENT_TO_ENCOUNTER_TABLE[contBiome];
@@ -102,9 +110,9 @@ export function detectEncounterBiome(lng, lat, { crossesFront = false, paceKey =
       south_empire: "Империя Нильфгаард и Туссент",
       north_wild: "Северные тракты и чащи"
     }[mappedKey] || "Северные тракты и чащи";
-    return { key: mappedKey, label: realm?.ru || fallbackLabel };
+    return { key: mappedKey, label: realm?.ru || fallbackLabel, warState };
   }
-  return { key: "north_wild", label: realm?.ru || "Северные тракты и чащи" };
+  return { key: "north_wild", label: realm?.ru || "Северные тракты и чащи", warState };
 }
 
 const ENCOUNTER_TO_CONTINENT_BIOME = {
@@ -279,6 +287,15 @@ export function rollRoadEncounter(lng, lat, opts = {}) {
     ? "Глубокая ночь: нечисть смелее, а без факелов и «Кошки» легко угодить в западню."
     : (d.part === "dusk" ? "Сумерки сгущаются — самое время для засад и ночных тварей." : "");
   const weatherTwist = WEATHER_TWISTS[w.key] || "";
+  const ws = biome.warState;
+  const warZoneNames = Array.isArray(ws?.zones) ? ws.zones.map(z => z.name).filter(Boolean) : [];
+  const warZoneNote = ws?.active
+    ? (warZoneNames.length
+      ? `Зона боевых действий: ${warZoneNames.join(", ")}.`
+      : (ws.nearWarHazard?.name
+        ? `Зона боевых действий: ${ws.nearWarHazard.name}.`
+        : (ws.label ? `Зона боевых действий: ${ws.label}.` : "")))
+    : "";
   return {
     ...pick,
     biomeKey: biome.key,
@@ -286,7 +303,9 @@ export function rollRoadEncounter(lng, lat, opts = {}) {
     regionLabel: biome.label,
     dateLabel: `${d.dateLabel} · ${d.timeLabel}`,
     weatherLabel: w.label,
-    twist: [weatherTwist, nightTwist].filter(Boolean).join(" "),
+    warZoneNote,
+    warState: ws || null,
+    twist: [warZoneNote, weatherTwist, nightTwist].filter(Boolean).join(" "),
     lng: Number(Number(lng).toFixed(4)),
     lat: Number(Number(lat).toFixed(4))
   };

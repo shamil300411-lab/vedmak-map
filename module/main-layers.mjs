@@ -16,6 +16,7 @@ import {
 import { addRoadsLayers, refreshRoadsLayer } from "./roads.mjs";
 import { addRiversLayers, addRiversLabelsLayer, refreshRiversLayer } from "./rivers.mjs";
 import { addHazardsLayers, refreshHazardsLayer } from "./hazards.mjs";
+import { addWarZonesLayers, refreshWarZonesLayer } from "./war-zones.mjs";
 import { addRulerLayers, refreshTravelTrailLayer, refreshPlannedRouteLayer } from "./ruler.mjs";
 import { refreshTokensLayer, bindActorDropToMap, bindTokenMarqueeSelection } from "./tokens.mjs";
 import { addKingdomLayers, refreshKingdomLayer } from "./kingdom.mjs";
@@ -61,6 +62,7 @@ export function createLayersManager(host) {
     addRiversLayers(map, beforeForest);
     addRoadsLayers(map, beforeForest);
     addRealmsLayers(map, beforeForest);
+    addWarZonesLayers(map);
     addHazardsLayers(map);
     addKingdomLayers(map);
     addChronicleLayers(map);
@@ -98,6 +100,7 @@ export function createLayersManager(host) {
     refreshRiversLayer(map, activeMapId);
     refreshRealmsLayer(map, activeMapId);
     refreshRoadsLayer(map, activeMapId);
+    refreshWarZonesLayer(map, activeMapId);
     refreshHazardsLayer(map, activeMapId);
     refreshChronicleLayer(map, activeMapId);
     refreshTravelTrailLayer(map, activeMapId);
@@ -230,6 +233,7 @@ export function createLayersManager(host) {
     }
     refreshGroundForestClearing(map, activeMapId);
     refreshForestCarving(map, activeMapId);
+    refreshWarZonesLayer(map, activeMapId);
     refreshHazardsLayer(map, activeMapId);
     refreshChronicleLayer(map, activeMapId);
     refreshTravelTrailLayer(map, activeMapId);
@@ -259,7 +263,7 @@ export function createLayersManager(host) {
       "bordersMode", "showKingdomBorders", "showProvinceBorders", "showFrontline",
       "showRealmFills", "showRealmLabels", "showCustomBorders",
       "showPlaces", "showRoads", "showRelief", "show3D", "showHeraldry", "dropCaps",
-      "showHazards", "showTokens", "showKingdom", "showChronicle", "showTrail", "showPlannedRoute",
+      "showHazards", "showWarZones", "showTokens", "showKingdom", "showChronicle", "showTrail", "showPlannedRoute",
       "showSketches", "showCursors", "liveAtmosphere", "atmosphere", "mapId"
     ];
     if (!nonSidebarKeys.some(changed)) {
@@ -290,6 +294,7 @@ export function createLayersManager(host) {
     }
     if (changed("show3D")) host.apply3DTerrain(map, !!next.show3D);
     if (changed("showHazards")) refreshHazardsLayer(map, activeMapId);
+    if (changed("showWarZones")) refreshWarZonesLayer(map, activeMapId);
     if (changed("showTokens")) refreshTokensLayer(map, tokenLayerOpts(map));
     if (changed("showKingdom")) refreshKingdomLayer(map, kingdomLayerOpts());
     if (changed("showChronicle")) refreshChronicleLayer(map, activeMapId);
@@ -349,11 +354,18 @@ export function createLayersManager(host) {
       ruler?.refresh();
       return;
     }
+    if (key === "warZones") {
+      refreshWarZonesLayer(map, activeMapId);
+      refreshHazardsLayer(map, activeMapId);
+      ruler?.refresh();
+      return;
+    }
     if (key === "chronicle") { refreshChronicleLayer(map, activeMapId); return; }
     // Аудит R3 (MAP-2): места, угрозы, фишки и поселения фильтруются туманом у игрока — при смене тумана
     // (и при движении отряда, который его открывает) перерисовываем и их
     const refreshFogged = async () => {
       await refreshPlacesLayer(map, activeMapId);
+      refreshWarZonesLayer(map, activeMapId);
       refreshHazardsLayer(map, activeMapId);
       refreshKingdomLayer(map, kingdomLayerOpts());
       host.getWeatherFx()?.invalidate?.();

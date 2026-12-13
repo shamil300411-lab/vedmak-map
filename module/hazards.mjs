@@ -6,6 +6,7 @@
 import { DEFAULT_MAP_ID, isVisibleToUser, sanitizeForUser, getViewPrefs } from "./store.mjs";
 import { peekMapSlice } from "./store-core.mjs";
 import { isPointFoggedForUser } from "./fog.mjs";
+import { queryWarStateAt } from "./war-zones.mjs";
 
 const EMPTY_FC = { type: "FeatureCollection", features: [] };
 
@@ -38,6 +39,22 @@ export function getVisibleHazards(mapId = DEFAULT_MAP_ID) {
     .map(sanitizeForUser);
 }
 
+/** Эффективная опасность очага с учётом активной зоны фронта/войны под ним. */
+export function getHazardEffectiveThreat(h, mapId = DEFAULT_MAP_ID) {
+  const baseSkulls = Math.max(1, Math.min(5, Number(h?.skulls) || 3));
+  if (!h || !Number.isFinite(Number(h.lng)) || !Number.isFinite(Number(h.lat))) {
+    return { baseSkulls, boost: 0, effSkulls: baseSkulls, warState: null };
+  }
+  const warState = queryWarStateAt({ lng: Number(h.lng), lat: Number(h.lat), mapId });
+  const boost = (warState?.active && warState.zones?.length > 0) ? Math.max(0, Number(warState.hazardThreatBoost) || 0) : 0;
+  return {
+    baseSkulls,
+    boost,
+    effSkulls: Math.min(5, baseSkulls + boost),
+    warState: boost > 0 ? warState : null
+  };
+}
+
 export function addHazardsLayers(map) {
   map.addSource("vm-src-hazards", { type: "geojson", data: EMPTY_FC, maxzoom: 10 });
   map.addSource("vm-src-hazards-pts", { type: "geojson", data: EMPTY_FC, maxzoom: 8 });
@@ -60,7 +77,7 @@ export function addHazardsLayers(map) {
     layout: { visibility: "none" },
     paint: {
       "line-color": ["get", "color"],
-      "line-width": 2.0,
+      "line-width": ["case", [">", ["get", "warBoost"], 0], 2.7, 2.0],
       "line-dasharray": [3, 2],
       "line-opacity": 0.9
     }
@@ -95,20 +112,32 @@ export function refreshHazardsLayer(map, mapId = DEFAULT_MAP_ID) {
     type: "FeatureCollection",
     features: list.map(h => {
       const cat = HAZARD_CATEGORIES[h.category] ?? HAZARD_CATEGORIES.monster;
+      const eff = getHazardEffectiveThreat(h, mapId);
       return {
         type: "Feature",
-        properties: { id: h.id, name: h.name, category: h.category, color: cat.color, gmOnly: h.gmOnly ? 1 : 0 },
+        properties: {
+          id: h.id,
+          name: h.name,
+          category: h.category,
+          color: cat.color,
+          warBoost: eff.boost,
+          gmOnly: h.gmOnly ? 1 : 0
+        },
         geometry: { type: "Polygon", coordinates: geodesicCircle(h.lng, h.lat, h.radiusKm) }
       };
     })
   } : EMPTY_FC;
   const pts = list.length ? {
     type: "FeatureCollection",
-    features: list.map(h => ({
-      type: "Feature",
-      properties: { id: h.id, name: h.name, gmOnly: h.gmOnly ? 1 : 0 },
-      geometry: { type: "Point", coordinates: [h.lng, h.lat] }
-    }))
+    features: list.map(h => {
+      const eff = getHazardEffectiveThreat(h, mapId);
+      const label = eff.boost > 0 ? `${h.name} [⚔ +${eff.boost}]` : h.name;
+      return {
+        type: "Feature",
+        properties: { id: h.id, name: label, warBoost: eff.boost, gmOnly: h.gmOnly ? 1 : 0 },
+        geometry: { type: "Point", coordinates: [h.lng, h.lat] }
+      };
+    })
   } : EMPTY_FC;
 
   map.getSource("vm-src-hazards").setData(polys);

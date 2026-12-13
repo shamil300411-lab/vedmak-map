@@ -17,6 +17,7 @@ import { getAllVisiblePlaces } from "./places.mjs";
 import { getActiveFrontlineGeoJSON, findRealmAtPoint, loadRealmsAssets } from "./realms.mjs";
 import { findRoute } from "./roads.mjs";
 import { getVisibleHazards } from "./hazards.mjs";
+import { getVisibleWarZones, routeCrossesWarZones, pointInWarZone, WAR_ZONE_KINDS, WAR_ZONE_CONTROLLERS } from "./war-zones.mjs";
 import { isPointFoggedForPlayers } from "./fog.mjs";
 import {
   getPartyMapPosition, animatePartyTokensAlongPath, animateTokensAlongPath,
@@ -96,6 +97,17 @@ function analyzeRouteWarningsDetailed(coords, mapId) {
       else publicWarnings.push(text);
     }
   }
+
+  // 3. Видимые тактические зоны фронта и войны (gmOnly и затуманенные скрываются от игроков!)
+  const crossedWarZones = routeCrossesWarZones(coords, mapId);
+  for (const wz of crossedWarZones) {
+    const kindLbl = WAR_ZONE_KINDS[wz.kind]?.label ?? "Зона фронта";
+    const ctrlLbl = WAR_ZONE_CONTROLLERS[wz.controller]?.short ?? "Спорная";
+    const text = `Зона войны (${kindLbl}): ${wz.name} — ${ctrlLbl}, накал ${wz.intensity || 2}/3`;
+    const isSecret = !!wz.gmOnly || isPointFoggedForPlayers(Number(wz.lng), Number(wz.lat), mapId);
+    if (isSecret) secretWarnings.push(text);
+    else publicWarnings.push(text);
+  }
   return { publicWarnings, secretWarnings, allWarnings: [...publicWarnings, ...secretWarnings] };
 }
 
@@ -114,6 +126,9 @@ function findFirstThreatStop(coords, mapId) {
     else if (f.geometry?.type === "LineString") frontLines.push(f.geometry.coordinates);
   }
   const hazards = getVisibleHazards(mapId);
+  const hostileWarZones = getVisibleWarZones(mapId).filter(z =>
+    z.kind !== "patrol" || z.controller === "contested"
+  );
 
   for (let i = 1; i < coords.length; i++) {
     const a = coords[i - 1], b = coords[i];
@@ -130,6 +145,25 @@ function findFirstThreatStop(coords, mapId) {
             remaining: [mid, ...coords.slice(i)]
           };
         }
+      }
+    }
+    // Проверяем вход в активную зону боевых действий (если отряд не стартовал уже внутри неё)
+    for (const wz of hostileWarZones) {
+      if (pointInWarZone(coords[0][0], coords[0][1], wz)) continue;
+      const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      const hitMid = pointInWarZone(mid[0], mid[1], wz);
+      const hitB = !hitMid && pointInWarZone(b[0], b[1], wz);
+      if (hitMid || hitB) {
+        const stopPt = hitMid ? mid : b;
+        const kindLbl = WAR_ZONE_KINDS[wz.kind]?.label ?? "Зона фронта";
+        return {
+          kind: "warZone",
+          warZone: wz,
+          reason: `${kindLbl}: ${wz.name}`,
+          point: stopPt,
+          prefix: [...coords.slice(0, i), stopPt],
+          remaining: [stopPt, ...coords.slice(i)]
+        };
       }
     }
     // Проверяем вход в очаг угрозы (если отряд не стартовал уже внутри него)

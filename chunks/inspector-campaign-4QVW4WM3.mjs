@@ -1,5 +1,5 @@
 /* vedmak-map Radmin VPN bundle (code-split) — built from module/main.mjs */
-import{P as S,Q as d}from"./chunk-3YSYYRO2.mjs";import{C as f,D as y,E as k,G as g,H as h}from"./chunk-YNVEWDTV.mjs";import{r as u}from"./chunk-LMMPBSUV.mjs";import{a as o}from"./chunk-PJL4UZ3E.mjs";function R(p){let{ctx:r,openModal:b}=p;function w(){let e=r.mapId(),l=S(e),c=`
+import{S,T as d}from"./chunk-NKFL3TNE.mjs";import{C as f,D as y,E as k,G as g,H as h}from"./chunk-VX66CSDK.mjs";import{r as u}from"./chunk-7YKKMSQA.mjs";import{a as o}from"./chunk-PJL4UZ3E.mjs";function R(p){let{ctx:r,openModal:b}=p;function w(){let e=r.mapId(),l=S(e),c=`
       <label class="vm-check"><input type="checkbox" name="enabled" ${l.enabled?"checked":""}> Включить Туман войны (неизведанные земли)</label>
       <div class="vm-row2">
         <div class="vm-field">

@@ -24,6 +24,7 @@ export const WORLD_KEYS = [
   "customRivers",
   "forestEdits",
   "hazards",
+  "warZones",
   "chronicle",
   "tokens",
   "travelTrail",
@@ -68,6 +69,7 @@ export const DEFAULT_SLICES = {
   customRivers: () => [],
   forestEdits: () => [],
   hazards: () => [],
+  warZones: () => [],
   chronicle: () => [],
   tokens: () => [],
   travelTrail: () => [],
@@ -91,6 +93,7 @@ export const DEFAULT_VIEW_PREFS = {
   show3D: false,                 // Объёмная 3D-карта (MapLibre setTerrain по DEM Континента)
   showPlaces: true,
   showHazards: true,
+  showWarZones: true,
   showTokens: true,
   showKingdom: true,             // сводка поселений, караваны и осады системы vedmak
   showChronicle: true,
@@ -119,6 +122,7 @@ export const SLICE_UNDO_LABELS = {
   customRivers:    "реки",
   forestEdits:     "кисть леса",
   hazards:         "угрозы",
+  warZones:        "зоны фронта",
   chronicle:       "летопись",
   tokens:          "фишки отряда",
   travelTrail:     "нить странствий",

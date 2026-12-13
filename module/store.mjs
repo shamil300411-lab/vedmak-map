@@ -54,6 +54,21 @@ export {
 
 /* ------------------------------ Операции с поселениями ------------------------------ */
 
+export function normalizeTomeUuids(raw) {
+  if (!Array.isArray(raw)) return [];
+  const out = [];
+  const seen = new Set();
+  for (const item of raw) {
+    const s = String(item ?? "").trim();
+    if (!s || s.length > 140 || /[<>"'\u0000-\u001f]/.test(s) || seen.has(s)) continue;
+    if (!/^(?:JournalEntry|Compendium)\./.test(s)) continue;
+    seen.add(s);
+    out.push(s);
+    if (out.length >= 24) break;
+  }
+  return out;
+}
+
 export async function patchPlaceOverride(placeId, patch, mapId = DEFAULT_MAP_ID) {
   assertGM("правка поселения");
   const map = getMapSlice("placesOverrides", mapId);
@@ -94,6 +109,8 @@ export async function upsertCustomPlace(place, mapId = DEFAULT_MAP_ID) {
     sceneUuid: String(place.sceneUuid ?? ""),
     sceneLevelId: String(place.sceneLevelId ?? ""),
     journalUuid: String(place.journalUuid ?? ""),
+    tomeUuids: normalizeTomeUuids(place.tomeUuids),
+    marketNotes: String(place.marketNotes ?? ""),
     customImg: String(place.customImg ?? ""),
     custom: true
   };
@@ -134,6 +151,7 @@ export async function upsertPersonalPin(pin, mapId = DEFAULT_MAP_ID) {
     lng: Number(pin.lng),
     lat: Number(pin.lat),
     desc: String(pin.desc ?? ""),
+    tomeUuids: normalizeTomeUuids(pin.tomeUuids),
     personal: true
   };
   const idx = list.findIndex(x => x.id === id);
@@ -385,6 +403,45 @@ export async function updateHazardReward(hazardId, reward, mapId = DEFAULT_MAP_I
 export async function deleteHazard(id, mapId = DEFAULT_MAP_ID) {
   assertGM("удаление зоны угрозы");
   return setMapSlice("hazards", getMapSlice("hazards", mapId).filter(x => x.id !== id), mapId);
+}
+
+const VALID_WAR_KINDS = new Set(["frontline", "occupied", "besieged", "raids", "blockade", "patrol"]);
+const VALID_WAR_CONTROLLERS = new Set(["north", "south", "contested", "neutral"]);
+
+export async function upsertWarZone(zone, mapId = DEFAULT_MAP_ID) {
+  assertGM("сохранение зоны фронта");
+  const list = getMapSlice("warZones", mapId);
+  const id = zone.id || `wz_${foundry.utils.randomID(8)}`;
+  const isPoly = zone.shape === "polygon" && Array.isArray(zone.coords) && zone.coords.length > 0;
+  const rawPct = zone.priceModPct;
+  const hasCustomPct = rawPct !== undefined && rawPct !== null && rawPct !== "" && Number.isFinite(Number(rawPct));
+  const entry = {
+    id,
+    name: String(zone.name ?? "Зона боевых действий").trim() || "Зона боевых действий",
+    kind: VALID_WAR_KINDS.has(zone.kind) ? zone.kind : "frontline",
+    controller: VALID_WAR_CONTROLLERS.has(zone.controller) ? zone.controller : "contested",
+    intensity: Math.max(1, Math.min(3, Math.round(Number(zone.intensity) || 2))),
+    shape: isPoly ? "polygon" : "circle",
+    lng: Number((Number(zone.lng) || 0).toFixed(4)),
+    lat: Number((Number(zone.lat) || 0).toFixed(4)),
+    radiusKm: Math.max(10, Math.min(900, Number(zone.radiusKm) || 90)),
+    ...(isPoly ? { coords: zone.coords } : {}),
+    realmId: String(zone.realmId ?? "").trim(),
+    priceModPct: hasCustomPct ? Math.max(-50, Math.min(100, Math.round(Number(rawPct)))) : null,
+    gmOnly: !!zone.gmOnly,
+    desc: String(zone.desc ?? ""),
+    gmNotes: String(zone.gmNotes ?? "")
+  };
+  const idx = list.findIndex(x => x.id === id);
+  if (idx >= 0) list[idx] = entry;
+  else list.push(entry);
+  await setMapSlice("warZones", list, mapId);
+  return entry;
+}
+
+export async function deleteWarZone(id, mapId = DEFAULT_MAP_ID) {
+  assertGM("удаление зоны фронта");
+  return setMapSlice("warZones", getMapSlice("warZones", mapId).filter(x => x.id !== id), mapId);
 }
 
 export async function upsertChronicle(ev, mapId = DEFAULT_MAP_ID) {

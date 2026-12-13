@@ -13,6 +13,7 @@ import {
 import { exportCampaignState, importCampaignState } from "./store-backup.mjs";
 import { advancePatrolTokens } from "./store-tokens.mjs";
 import { loadWorldBundle } from "./asset-cache.mjs";
+import { queryWarStateAt } from "./war-zones.mjs";
 
 export function normalizeTitle(s) {
   return String(s ?? "").replace(/\s*\([^)]*\)\s*/g, "").trim().toLowerCase();
@@ -152,8 +153,40 @@ export function findMapTargetByUuidOrName(mapId, { uuid = "", name = "", doc = n
   const isEstate = resolvedDoc?.documentName === "Actor" && resolvedDoc?.type === "estate";
 
   if (uuid) {
-    const byPlace = places.find(p => p.actorUuid === uuid || p.sceneUuid === uuid || p.journalUuid === uuid);
+    const byPlace = places.find(p =>
+      p.actorUuid === uuid || p.sceneUuid === uuid || p.journalUuid === uuid
+      || (Array.isArray(p.tomeUuids) && p.tomeUuids.includes(uuid))
+    );
     if (byPlace) return { kind: "place", item: byPlace, lng: byPlace.lng, lat: byPlace.lat, label: byPlace.ru };
+    const fog = gm ? null : peekMapSlice("fog", mapId);
+    const fogToks = (!gm && fog?.enabled && fog.autoParty !== false) ? peekMapSlice("tokens", mapId) : null;
+    const partyPins = peekMapSlice("partyPins", mapId) || [];
+    const byPartyPin = partyPins.find(pp =>
+      Array.isArray(pp?.tomeUuids) && pp.tomeUuids.includes(uuid)
+      && (gm || !isPointFoggedLite(Number(pp.lng), Number(pp.lat), mapId, fog, fogToks))
+    );
+    if (byPartyPin) {
+      return {
+        kind: "place",
+        item: { ...byPartyPin, ru: byPartyPin.ru ?? byPartyPin.name ?? "Метка партии", tier: 4, partyPin: true },
+        lng: byPartyPin.lng,
+        lat: byPartyPin.lat,
+        label: byPartyPin.ru ?? byPartyPin.name ?? "Метка партии"
+      };
+    }
+    const personalPins = game.user?.getFlag?.(MOD_ID, "personalPins")?.[mapId] || [];
+    const byPersonalPin = Array.isArray(personalPins)
+      ? personalPins.find(pin => Array.isArray(pin?.tomeUuids) && pin.tomeUuids.includes(uuid))
+      : null;
+    if (byPersonalPin) {
+      return {
+        kind: "place",
+        item: { ...byPersonalPin, ru: byPersonalPin.ru ?? byPersonalPin.name ?? "Моя метка", tier: 4, personal: true },
+        lng: byPersonalPin.lng,
+        lat: byPersonalPin.lat,
+        label: byPersonalPin.ru ?? byPersonalPin.name ?? "Моя метка"
+      };
+    }
     const tok = (peekMapSlice("tokens", mapId) || []).find(t =>
       isVisibleToUser(t) && (t.actorUuid === uuid || (t.isGroup && t.members?.some(m => (gm || !m.gmOnly) && m.actorUuid === uuid)))
     );
@@ -563,6 +596,11 @@ export function buildPublicApi(host) {
     getPartyPosition: (mapId = host.getMapId()) => {
       const rt = host.getRuntime();
       return rt ? rt.getPartyPosition(mapId) : getPartyPositionLite(mapId);
+    },
+    getWarState: (opts = {}) => queryWarStateAt({ mapId: host.getMapId(), ...(opts || {}) }),
+    captureSnapshot: async (opts = {}) => {
+      const rt = await host.ensureRuntime();
+      return rt.captureSnapshot(opts);
     },
     updateHazardReward: (hazardId, reward, mapId = host.getMapId()) => updateHazardRewardLite(hazardId, reward, mapId),
     addHazard: (entry, mapId = host.getMapId()) => addHazardLite(entry, mapId, host),

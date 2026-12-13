@@ -8,7 +8,7 @@
 import {
   MOD_ID, MOD_PATH, DEFAULT_MAP_ID, isGM, isVisibleToUser, sanitizeForUser, escHtml,
   getMapSlice, peekMapSlice, getStoreRevision, getPersonalPins, getPartyPins, getViewPrefs,
-  patchPlaceOverride, upsertCustomPlace, deletePlace, upsertPersonalPin, upsertPartyPin
+  patchPlaceOverride, upsertCustomPlace, deletePlace, upsertPersonalPin, upsertPartyPin, normalizeTomeUuids
 } from "./store.mjs";
 import { resolveEffectiveAtmosphere } from "./atmosphere.mjs";
 import { isPointFoggedForUser } from "./fog.mjs";
@@ -1729,6 +1729,7 @@ export function setupPlaceDragging(map, ctx) {
 
 /** Сохраняет форму создания/редактирования поселения, общей метки партии или личной метки. */
 export async function savePlaceForm(place, formData, mapId = DEFAULT_MAP_ID) {
+  const tomeUuids = normalizeTomeUuids(formData.tomeUuids !== undefined ? formData.tomeUuids : place?.tomeUuids);
   if (formData.partyPin) {
     return upsertPartyPin({
       id: place?.id,
@@ -1736,7 +1737,8 @@ export async function savePlaceForm(place, formData, mapId = DEFAULT_MAP_ID) {
       stamp: formData.stamp,
       lng: formData.lng,
       lat: formData.lat,
-      desc: formData.desc
+      desc: formData.desc,
+      tomeUuids
     }, mapId);
   }
   if (formData.personal) {
@@ -1746,11 +1748,17 @@ export async function savePlaceForm(place, formData, mapId = DEFAULT_MAP_ID) {
       stamp: formData.stamp,
       lng: formData.lng,
       lat: formData.lat,
-      desc: formData.desc
+      desc: formData.desc,
+      tomeUuids
     }, mapId);
   }
   if (!place || place.custom) {
-    return upsertCustomPlace({ ...(place || {}), ...formData }, mapId);
+    return upsertCustomPlace({
+      ...(place || {}),
+      ...formData,
+      tomeUuids,
+      marketNotes: formData.marketNotes !== undefined ? String(formData.marketNotes ?? "") : String(place?.marketNotes ?? "")
+    }, mapId);
   }
   await patchPlaceOverride(place.id, {
     ru: formData.ru,
@@ -1762,16 +1770,34 @@ export async function savePlaceForm(place, formData, mapId = DEFAULT_MAP_ID) {
     scale: Number(formData.scale) || 1,
     minZoom: formData.minZoom !== "" ? Number(formData.minZoom) : null,
     desc: formData.desc,
+    marketNotes: formData.marketNotes !== undefined ? String(formData.marketNotes ?? "") : String(place?.marketNotes ?? ""),
     gmNotes: formData.gmNotes,
     gmOnly: !!formData.gmOnly,
     actorUuid: formData.actorUuid || "",
     sceneUuid: formData.sceneUuid || "",
     sceneLevelId: String(formData.sceneLevelId ?? ""),
     journalUuid: formData.journalUuid || "",
+    tomeUuids,
     customImg: formData.customImg || "",
     deleted: false
   }, mapId);
   return getPlaceById(place.id, mapId);
+}
+
+/** Привязать UUID ведьмачьего фолианта к поселению, метке партии или личной метке. */
+export async function appendTomeUuidToPlace(place, tomeUuid, mapId = DEFAULT_MAP_ID) {
+  if (!place || !tomeUuid) return null;
+  const nextUuids = normalizeTomeUuids([...(Array.isArray(place.tomeUuids) ? place.tomeUuids : []), tomeUuid]);
+  if (place.partyPin) {
+    await upsertPartyPin({ ...place, tomeUuids: nextUuids }, mapId);
+  } else if (place.personal) {
+    await upsertPersonalPin({ ...place, tomeUuids: nextUuids }, mapId);
+  } else if (place.custom) {
+    await upsertCustomPlace({ ...place, tomeUuids: nextUuids }, mapId);
+  } else {
+    await patchPlaceOverride(place.id, { tomeUuids: nextUuids }, mapId);
+  }
+  return getPlaceById(place.id, mapId) ?? { ...place, tomeUuids: nextUuids };
 }
 
 export { deletePlace };

@@ -3,16 +3,227 @@
  */
 
 import {
-  isGM, escHtml, formatLngLat, haversineKm, emitMapPing, resetPlaceOverride, deletePlace, deletePersonalPin, deletePartyPin
+  isGM, escHtml, formatLngLat, haversineKm, emitMapPing, vedmakDate, normalizeTomeUuids,
+  resetPlaceOverride, deletePlace, deletePersonalPin, deletePartyPin
 } from "./store.mjs";
 import {
   TIER_LABELS, NAVAL_STAMPS, getStampsCatalog, stampUrl, getStampSprite, atlasSpriteStyle,
-  hasStampAtlasMeta, ensureStampAtlasUrls, getAllVisiblePlaces, savePlaceForm
+  hasStampAtlasMeta, ensureStampAtlasUrls, getAllVisiblePlaces, savePlaceForm, appendTomeUuidToPlace
 } from "./places.mjs";
 import { getCanonicalRealms, findRealmAtPoint } from "./realms.mjs";
 import { connectPlaceToNearestRoad } from "./roads.mjs";
+import { queryWarStateAt } from "./war-zones.mjs";
 
 const BANK_CITY_RE = /новиград|вызим|оксенфурт|третогор|боклер|махакам|цинтр|лан\s+эксетер|понт?\s+ванис|город\s+золотых\s+башен|горс\s+велен|нильфгаард/i;
+
+const FALLBACK_DAYS_PER_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+const FALLBACK_MONTHS_OF = ["января", "февраля", "марта", "апреля", "мая", "июня", "июля", "августа", "сентября", "октября", "ноября", "декабря"];
+const FALLBACK_FESTIVALS = [
+  { id: "imbaelk", name: "Имбаэлк", month: 2, day: 1, glyph: "fa-solid fa-seedling", text: "Праздник пробуждения: зима отступает, у очагов зажигают свечи." },
+  { id: "birke", name: "Бирке", month: 3, day: 21, glyph: "fa-solid fa-scale-balanced", text: "Весеннее равноденствие: в деревнях украшают берёзы." },
+  { id: "belleteyn", name: "Беллетейн", month: 5, day: 1, glyph: "fa-solid fa-fire", text: "Майская ночь костров, весенние ярмарки и гулянья до рассвета." },
+  { id: "midaete", name: "Мидаэте", month: 6, day: 21, glyph: "fa-solid fa-sun", text: "Летнее солнцестояние: собирают травы — их сила сегодня в зените." },
+  { id: "lammas", name: "Ламмас", month: 8, day: 1, glyph: "fa-solid fa-wheat-awn", text: "Праздник первого хлеба: на ярмарках — торг, свежее зерно и песни." },
+  { id: "velen", name: "Велен", month: 9, day: 21, glyph: "fa-solid fa-scale-balanced", text: "Осеннее равноденствие: дожинки, ярмарки и расчёты по долгам до зимы." },
+  { id: "saovine", name: "Саовине", month: 10, day: 31, glyph: "fa-solid fa-ghost", text: "Ночь, когда граница миров истончается: спрос на обереги и зелья." },
+  { id: "midinvaerne", name: "Мидинваэрне", month: 12, day: 21, glyph: "fa-solid fa-snowflake", text: "Зимнее солнцестояние — Йуле: жгут полено и пируют до рассвета." }
+];
+
+const QUICK_SHOP_PROFILES = [
+  { key: "merchant", label: "Купец", icon: "fa-scale-balanced" },
+  { key: "blacksmith", label: "Кузнец", icon: "fa-hammer" },
+  { key: "armorer", label: "Бронник", icon: "fa-shield-halved" },
+  { key: "alchemist", label: "Алхимик", icon: "fa-flask" },
+  { key: "innkeeper", label: "Корчмарь", icon: "fa-beer-mug-empty" }
+];
+
+const TOME_FORMAT_ICONS = {
+  tome: { icon: "fa-book-open", label: "Фолиант" },
+  scroll: { icon: "fa-scroll", label: "Свиток" },
+  tablet: { icon: "fa-monument", label: "Табличка" },
+  diary: { icon: "fa-book-journal-whills", label: "Дневник" }
+};
+
+function doyFromMonthDay(month, day) {
+  let sum = 0;
+  const m = Math.max(1, Math.min(12, Number(month) || 1));
+  for (let i = 0; i < m - 1; i++) sum += FALLBACK_DAYS_PER_MONTH[i];
+  return sum + Math.max(1, Math.min(FALLBACK_DAYS_PER_MONTH[m - 1], Number(day) || 1)) - 1;
+}
+
+function resolveCalendarFestivalInfo() {
+  const cal = game.vedmak?.calendar;
+  let now = null;
+  try {
+    now = cal?.dateOf?.();
+  } catch { /* fallback */ }
+  if (!now || !Number.isFinite(Number(now.month)) || !Number.isFinite(Number(now.day))) {
+    const v = vedmakDate();
+    now = { year: v.year || 1272, month: v.month || 5, day: v.day || 1, dateLabel: v.dateLabel || "" };
+  }
+  const curDoy = Number.isFinite(Number(now.doy)) ? Number(now.doy) : doyFromMonthDay(now.month, now.day);
+
+  let today = [];
+  try {
+    if (typeof cal?.holidaysOn === "function") {
+      today = cal.holidaysOn(now.year, now.month, now.day) || [];
+    }
+  } catch { /* fallback */ }
+
+  let yearList = [];
+  try {
+    if (typeof cal?.holidaysOfYear === "function") {
+      yearList = (cal.holidaysOfYear(now.year) || []).filter(h => !h.hidden);
+    } else if (Array.isArray(cal?.FESTIVALS)) {
+      const own = typeof cal?.customHolidays === "function" ? (cal.customHolidays() || []) : [];
+      yearList = [...cal.FESTIVALS, ...own.filter(h => !h.year || h.year === now.year)];
+    }
+  } catch { /* fallback */ }
+
+  if (!yearList.length) {
+    yearList = FALLBACK_FESTIVALS.slice();
+  }
+  if (!today.length) {
+    today = yearList.filter(h => Number(h.month) === Number(now.month) && Number(h.day) === Number(now.day));
+  }
+
+  let upcoming = null;
+  if (!today.length) {
+    let bestDiff = 999;
+    for (const h of yearList) {
+      if (h.hidden) continue;
+      const hDoy = doyFromMonthDay(h.month, h.day);
+      let diff = hDoy - curDoy;
+      if (diff <= 0) diff += 365;
+      if (diff <= 35 && diff < bestDiff) {
+        bestDiff = diff;
+        const mIdx = Math.max(0, Math.min(11, (Number(h.month) || 1) - 1));
+        upcoming = {
+          holiday: h,
+          daysUntil: diff,
+          dateStr: `${Number(h.day) || 1} ${FALLBACK_MONTHS_OF[mIdx]}`
+        };
+      }
+    }
+  }
+
+  return {
+    now,
+    today,
+    upcoming,
+    canOpenCalendar: typeof cal?.open === "function"
+  };
+}
+
+function buildFallbackMarketPreview({ place, realmId, settlementActor, festivalInfo, mapId }) {
+  const chips = [];
+  let markupDelta = 0;
+  let buybackDelta = 0;
+
+  if (settlementActor?.type === "settlement") {
+    const sys = settlementActor.system ?? {};
+    const sum = sys.summary ?? {};
+    const shortages = sys.forecast?.shortages ?? [];
+    const hasSiege = (sys.siege?.units?.length ?? 0) > 0;
+    const hasFamine = shortages.some(s => /еда|food|провиз|зерн/i.test(String(s.resource ?? "")));
+    const hasUnrest = (Number(sum.revolt) || 0) >= 20;
+    if (hasSiege) {
+      markupDelta += 25;
+      buybackDelta += 10;
+      chips.push({ label: `Осада (${settlementActor.name})`, pct: 25, tone: "danger" });
+    } else if (hasFamine) {
+      markupDelta += 30;
+      chips.push({ label: `Дефицит провианта`, pct: 30, tone: "warn" });
+    } else if (hasUnrest) {
+      markupDelta += 15;
+      chips.push({ label: `Нестабильность`, pct: 15, tone: "warn" });
+    } else if ((Number(sys.approval) || 0) >= 7 || (Number(sum.trade) || 0) >= 5) {
+      markupDelta -= 10;
+      buybackDelta += 5;
+      chips.push({ label: `Процветание`, pct: -10, tone: "ok" });
+    }
+  }
+
+  const warState = queryWarStateAt({
+    lng: Number(place.lng),
+    lat: Number(place.lat),
+    realmId: realmId || "",
+    placeName: place.ru || "",
+    mapId
+  });
+  if (warState?.active && warState.priceDeltaPct) {
+    markupDelta += warState.priceDeltaPct;
+    buybackDelta += warState.buybackDeltaPct || 0;
+    chips.push({ label: warState.label || "Зона боевых действий", pct: warState.priceDeltaPct, tone: warState.priceDeltaPct >= 20 ? "danger" : "warn" });
+  } else {
+    const rLow = String(realmId || "").toLowerCase();
+    if (rLow === "mahakam") {
+      markupDelta -= 10;
+      chips.push({ label: "Махакам (сталь и латы)", pct: -10, tone: "ok" });
+    } else if (rLow === "toussaint") {
+      markupDelta -= 10;
+      chips.push({ label: "Туссент (вина и алхимия)", pct: -10, tone: "ok" });
+    } else if (rLow === "skellige") {
+      markupDelta += 10;
+      chips.push({ label: "Скеллиге (морской ввоз)", pct: 10, tone: "warn" });
+    } else if (rLow === "dol_blathanna" || rLow === "dolblathanna") {
+      markupDelta -= 10;
+      chips.push({ label: "Дол Блатанна (травы)", pct: -10, tone: "ok" });
+    } else if (rLow === "nilfgaard") {
+      markupDelta -= 5;
+      chips.push({ label: "Имперские тракты", pct: -5, tone: "ok" });
+    }
+  }
+
+  const activeFest = festivalInfo?.today?.[0] ?? null;
+  if (activeFest) {
+    const fid = String(activeFest.id || "").toLowerCase();
+    if (fid === "saovine") {
+      markupDelta += 10;
+      chips.push({ label: `Саовине (спрос на алхимию)`, pct: 10, tone: "warn" });
+    } else if (["lammas", "belleteyn", "velen", "midinvaerne", "midaete"].includes(fid) || activeFest.custom) {
+      markupDelta -= 5;
+      chips.push({ label: `Ярмарка: ${activeFest.name}`, pct: -5, tone: "ok" });
+    }
+  }
+
+  if (!chips.length) {
+    chips.push({ label: "Рынок спокоен", pct: 0, tone: "muted" });
+  }
+
+  const buyPct = Math.max(50, Math.min(250, 100 + markupDelta));
+  const sellPct = Math.max(20, Math.min(90, 50 + buybackDelta));
+  return {
+    chips,
+    markupDelta,
+    buybackDelta,
+    buyMult: Number((buyPct / 100).toFixed(2)),
+    sellMult: Number((sellPct / 100).toFixed(2)),
+    buyPct,
+    sellPct,
+    warState,
+    festival: activeFest
+  };
+}
+
+function renderMarketChipsHtml(chips) {
+  return (chips || []).map(c => {
+    const tone = ["danger", "warn", "ok", "muted"].includes(c.tone) ? c.tone : "muted";
+    const pctNum = Number(c.pct) || 0;
+    const pctText = pctNum !== 0 ? ` <b>${pctNum > 0 ? `+${pctNum}%` : `${pctNum}%`}</b>` : "";
+    return `<span class="vm-mkt-chip t-${tone}">${escHtml(c.label)}${pctText}</span>`;
+  }).join("");
+}
+
+function isTomeDoc(doc) {
+  if (!doc || doc.documentName !== "JournalEntry") return false;
+  return Boolean(doc.flags?.vedmak?.tome || doc.flags?.core?.sheetClass === "vedmak.TomeJournalSheet");
+}
+
+function tomeFormatMeta(doc) {
+  const fmt = doc?.flags?.vedmak?.tome?.format || "";
+  return TOME_FORMAT_ICONS[fmt] ?? { icon: "fa-book", label: "Журнал" };
+}
 
 function canOpenMapHunt() {
   if (typeof game.vedmak?.continent?.openMapHuntDialog !== "function") return false;
@@ -136,20 +347,35 @@ export function installPlaces(ins) {
     const linkedScene = seen(place.sceneUuid ? fromUuidSync(place.sceneUuid) : null);
     const linkedLevel = linkedScene && place.sceneLevelId ? linkedScene.levels?.get?.(place.sceneLevelId) ?? null : null;
     const linkedJournal = seen(place.journalUuid ? fromUuidSync(place.journalUuid) : null);
-    // Досье места «1 ко многим» (PLAN 4.363): НИПы из CRM, активные заказы/тайны и лавки этого города
+    // Досье места «1 ко многим» (PLAN 4.363 + PLAN 4.368): НИПы из CRM, активные заказы/тайны и лавки этого города
     const placeNeedle = String(place.ru ?? "").trim().toLowerCase();
     const matchPlaceText = s => placeNeedle.length >= 3 && String(s ?? "").toLowerCase().includes(placeNeedle);
     const gm = isGM();
+    const isSettlementPlace = !place.personal && !place.partyPin && !place.naval && !NAVAL_STAMPS.has(place.stamp);
     const dossierNpcs = [];
     const dossierShops = [];
-    if (placeNeedle.length >= 3) {
+    const seenShopUuids = new Set();
+    if (placeNeedle.length >= 2) {
       for (const a of game.actors ?? []) {
         if (!gm && a.testUserPermission?.(game.user, "OBSERVER") === false) continue;
         const meta = a.flags?.vedmak?.npcMeta;
         if (meta && matchPlaceText(meta.location)) {
           dossierNpcs.push({ uuid: a.uuid, name: a.name, role: meta.role || "", status: meta.status || "alive" });
-        } else if (a.type === "loot" && matchPlaceText(a.name)) {
-          dossierShops.push({ uuid: a.uuid, name: a.name });
+        } else if (a.type === "loot") {
+          const flagPlace = String(a.flags?.vedmak?.mapPlace ?? "").trim().toLowerCase();
+          const flagPlaceName = String(a.flags?.vedmak?.mapPlaceName ?? "");
+          const hit = (normCity && flagPlace === normCity)
+            || matchPlaceText(flagPlaceName)
+            || matchPlaceText(a.name);
+          if (hit && !seenShopUuids.has(a.uuid)) {
+            seenShopUuids.add(a.uuid);
+            dossierShops.push({
+              uuid: a.uuid,
+              name: a.name,
+              profile: String(a.system?.shopProfile ?? ""),
+              kind: String(a.system?.kind ?? "loot")
+            });
+          }
         }
       }
     }
@@ -175,13 +401,158 @@ export function installPlaces(ins) {
         }
       }
     } catch { /* ignore */ }
-    const hasDossier = dossierNpcs.length || dossierShops.length || dossierContracts.length || dossierMysteries.length;
+
+    // Праздники и ярмарки по календарю системы vedmak
+    const festivalInfo = isSettlementPlace ? resolveCalendarFestivalInfo() : null;
+    const festivalHtml = (() => {
+      if (!isSettlementPlace || !festivalInfo) return "";
+      const todayList = festivalInfo.today || [];
+      const up = festivalInfo.upcoming;
+      if (!todayList.length && !up && !festivalInfo.canOpenCalendar) return "";
+      const bodyPart = todayList.length
+        ? todayList.map(h => `
+            <div class="vm-fest-row is-today">
+              <div class="vm-fest-ico"><i class="${escHtml(h.glyph || "fa-solid fa-star")}"></i></div>
+              <div class="vm-fest-meta">
+                <div class="vm-fest-head"><b>${escHtml(h.name)}</b><span class="vm-fest-tag">Сегодня</span></div>
+                ${h.text ? `<p>${escHtml(h.text)}</p>` : ""}
+              </div>
+            </div>
+          `).join("")
+        : (up ? `
+            <div class="vm-fest-row">
+              <div class="vm-fest-ico"><i class="${escHtml(up.holiday.glyph || "fa-solid fa-star")}"></i></div>
+              <div class="vm-fest-meta">
+                <div class="vm-fest-head"><b>${escHtml(up.holiday.name)}</b><span class="vm-fest-tag is-soon">Через ${up.daysUntil} дн. · ${escHtml(up.dateStr)}</span></div>
+                ${up.holiday.text ? `<p>${escHtml(up.holiday.text)}</p>` : ""}
+              </div>
+            </div>
+          ` : `<div class="vm-fest-empty">В ближайшие 35 дней крупных праздников нет (${escHtml(festivalInfo.now?.dateLabel || "")}).</div>`);
+      return `
+        <div class="vm-section vm-fest-card">
+          <div class="vm-section-title">
+            <span><i class="fa-solid fa-wheat-awn"></i> Праздники и ярмарки</span>
+            ${festivalInfo.canOpenCalendar ? `<button type="button" class="vm-btn vm-btn-xs" data-act-calendar title="Открыть календарь Континента"><i class="fa-solid fa-calendar-days"></i> Календарь</button>` : ""}
+          </div>
+          ${bodyPart}
+        </div>
+      `;
+    })();
+
+    // Рынок и торговля (PLAN 4.368): живые цены, существующие лавки и быстрый запуск профилей
+    let marketPreview = null;
+    let marketPromise = null;
+    if (isSettlementPlace) {
+      const mktOpts = {
+        placeName: place.ru,
+        realmId: place.realm || "",
+        tier: place.tier,
+        settlementActor: linkedActor,
+        lng: Number(place.lng),
+        lat: Number(place.lat)
+      };
+      try {
+        const res = game.vedmak?.shop?.previewPlaceMarket?.(mktOpts);
+        if (res && typeof res.then === "function") {
+          marketPromise = res;
+        } else if (res && Array.isArray(res.chips)) {
+          marketPreview = res;
+        }
+      } catch { /* fallback below */ }
+      if (!marketPreview) {
+        marketPreview = buildFallbackMarketPreview({
+          place,
+          realmId: place.realm || "",
+          settlementActor: linkedActor,
+          festivalInfo,
+          mapId
+        });
+      }
+    }
+    const marketHtml = isSettlementPlace ? (() => {
+      const buyPct = Math.round((marketPreview?.buyMult ?? 1) * 100);
+      const sellPct = Math.round((marketPreview?.sellMult ?? 0.5) * 100);
+      const canOpenShop = typeof game.vedmak?.shop?.openForPlace === "function";
+      return `
+        <div class="vm-section vm-mkt-card" data-mkt-card>
+          <div class="vm-section-title">
+            <span><i class="fa-solid fa-coins"></i> Рынок и торговля</span>
+            <span class="vm-mkt-summary" data-mkt-summary title="Ориентир цен в умных лавках поселения">Цены <b>${buyPct}%</b> · Выкуп <b>${sellPct}%</b></span>
+          </div>
+          <div class="vm-mkt-chips" data-mkt-chips>${renderMarketChipsHtml(marketPreview?.chips)}</div>
+          ${place.marketNotes ? `<p class="vm-mkt-notes">${escHtml(place.marketNotes)}</p>` : ""}
+          ${dossierShops.length ? `
+            <div class="vm-mkt-sub">Лавки в городе (${dossierShops.length})</div>
+            <div class="vm-link-row">
+              ${dossierShops.slice(0, 6).map(s => `<button type="button" class="vm-btn" data-dos-actor="${escHtml(s.uuid)}" title="Открыть лавку / склад"><i class="fa-solid fa-store"></i> ${escHtml(s.name)}</button>`).join("")}
+            </div>
+          ` : ""}
+          ${canOpenShop && gm ? `
+            <div class="vm-mkt-sub">Быстро открыть лавку</div>
+            <div class="vm-mkt-profiles">
+              ${QUICK_SHOP_PROFILES.map(pr => `<button type="button" class="vm-btn vm-btn-xs" data-mkt-prof="${pr.key}" title="Открыть или создать лавку «${pr.label}: ${escHtml(place.ru)}»"><i class="fa-solid ${pr.icon}"></i> ${pr.label}</button>`).join("")}
+            </div>
+          ` : ""}
+        </div>
+      `;
+    })() : "";
+
+    // Привязанные ведьмачьи фолианты, свитки и таблички (строгая проверка OBSERVER для игроков)
+    const boundTomeUuids = normalizeTomeUuids(place.tomeUuids);
+    const boundTomes = [];
+    for (const uuid of boundTomeUuids) {
+      const doc = seen(fromUuidSync(uuid));
+      if (!doc || doc.documentName !== "JournalEntry") continue;
+      const fm = tomeFormatMeta(doc);
+      boundTomes.push({
+        uuid: doc.uuid,
+        doc,
+        name: doc.name,
+        icon: fm.icon,
+        formatLabel: fm.label,
+        subtitle: String(doc.flags?.vedmak?.tome?.subtitle ?? ""),
+        isTome: isTomeDoc(doc)
+      });
+    }
+    const canCreateTome = gm && typeof (game.vedmak?.tomes?.openCreate ?? game.vedmak?.tomes?.create) === "function";
+    const tomesHtml = (boundTomes.length || canCreateTome) ? `
+      <div class="vm-section vm-tomes-card">
+        <div class="vm-section-title">
+          <span><i class="fa-solid fa-book-open"></i> Фолианты, свитки и таблички${boundTomes.length ? ` (${boundTomes.length})` : ""}</span>
+          ${canCreateTome ? `<button type="button" class="vm-btn vm-btn-xs gold" data-tome-create title="Создать новый ведьмачий фолиант / свиток и привязать к этой точке"><i class="fa-solid fa-plus"></i> Новый</button>` : ""}
+        </div>
+        ${boundTomes.length ? `
+          <div class="vm-tome-list">
+            ${boundTomes.map(t => `
+              <div class="vm-tome-row">
+                <button type="button" class="vm-tome-main" data-tome-open="${escHtml(t.uuid)}" title="Открыть «${escHtml(t.name)}»">
+                  <i class="fa-solid ${escHtml(t.icon)}"></i>
+                  <span class="vm-tome-txt">
+                    <b>${escHtml(t.name)}</b>
+                    <small>${escHtml(t.formatLabel)}${t.subtitle ? ` · ${escHtml(t.subtitle)}` : ""}</small>
+                  </span>
+                </button>
+                ${gm && t.isTome ? `
+                  <div class="vm-tome-acts">
+                    ${typeof game.vedmak?.tomes?.show === "function" ? `<button type="button" class="vm-btn vm-btn-xs gold" data-tome-show="${escHtml(t.uuid)}" title="Положить фолиант на стол игрокам"><i class="fa-solid fa-paper-plane"></i> На стол</button>` : ""}
+                    ${typeof game.vedmak?.tomes?.giveAsItem === "function" ? `<button type="button" class="vm-btn vm-btn-xs" data-tome-item="${escHtml(t.uuid)}" title="Выдать фолиант физическим предметом"><i class="fa-solid fa-suitcase"></i> Предметом</button>` : ""}
+                  </div>
+                ` : ""}
+              </div>
+            `).join("")}
+          </div>
+        ` : `<div class="vm-tome-empty">К этой точке пока не привязаны фолианты. Нажмите «+ Новый» или добавьте через «Редактировать».</div>`}
+      </div>
+    ` : "";
+
+    const dossierShopsForCard = isSettlementPlace ? [] : dossierShops;
+    const hasDossier = dossierNpcs.length || dossierShopsForCard.length || dossierContracts.length || dossierMysteries.length;
     const dossierHtml = hasDossier ? `
       <div class="vm-section">
-        <div class="vm-section-title">Досье места (${dossierNpcs.length + dossierShops.length + dossierContracts.length + dossierMysteries.length})</div>
+        <div class="vm-section-title">Досье места (${dossierNpcs.length + dossierShopsForCard.length + dossierContracts.length + dossierMysteries.length})</div>
         <div class="vm-link-row">
           ${dossierNpcs.slice(0, 8).map(n => `<button type="button" class="vm-btn" data-dos-actor="${escHtml(n.uuid)}" title="НИП · ${escHtml(n.role || "персонаж")}"><i class="fa-solid fa-user"></i> ${escHtml(n.name)}${n.status === "dead" ? " ☠" : ""}</button>`).join("")}
-          ${dossierShops.slice(0, 5).map(s => `<button type="button" class="vm-btn" data-dos-actor="${escHtml(s.uuid)}" title="Лавка / склад"><i class="fa-solid fa-store"></i> ${escHtml(s.name)}</button>`).join("")}
+          ${dossierShopsForCard.slice(0, 5).map(s => `<button type="button" class="vm-btn" data-dos-actor="${escHtml(s.uuid)}" title="Лавка / склад"><i class="fa-solid fa-store"></i> ${escHtml(s.name)}</button>`).join("")}
           ${dossierContracts.slice(0, 5).map(c => `<button type="button" class="vm-btn gold" data-dos-contract="${escHtml(c.id)}" title="${escHtml(c.reward)}"><i class="fa-solid fa-scroll"></i> ${escHtml(c.title)}</button>`).join("")}
           ${dossierMysteries.slice(0, 4).map(m => `<button type="button" class="vm-btn gold" data-dos-mystery="${escHtml(m.id)}"><i class="fa-solid fa-magnifying-glass"></i> ${escHtml(m.goal)}</button>`).join("")}
         </div>
@@ -243,6 +614,9 @@ export function installPlaces(ins) {
         ${regionalWantedHtml}
         ${isGM() && place.gmNotes ? `<div class="vm-section"><div class="vm-section-title">Секреты ведущего</div><div class="vm-gm-secret">${escHtml(place.gmNotes)}</div></div>` : ""}
         ${settlementHtml}
+        ${marketHtml}
+        ${festivalHtml}
+        ${tomesHtml}
         ${dossierHtml}
         ${(linkedScene || linkedJournal) ? `
           <div class="vm-section">
@@ -280,6 +654,7 @@ export function installPlaces(ins) {
             ${game.vedmak?.continent?.openMapForageDialog ? `<button type="button" class="vm-btn gold" data-act-forage title="Поиск алхимических трав и минералов по биому окрестностей"><i class="fa-solid fa-leaf"></i> Искать травы</button>` : ""}
             ${canOpenMapHunt() ? `<button type="button" class="vm-btn gold" data-act-hunt title="Охота и рыбалка («Путь охотника») в окрестностях"><i class="fa-solid fa-paw"></i> Охота / Рыбалка</button>` : ""}
             ${canEdit ? `<button type="button" class="vm-btn gold" data-act-edit><i class="fa-solid fa-pen"></i> Редактировать</button>` : ""}
+            ${isGM() ? `<button type="button" class="vm-btn gold" data-act-snapshot title="Сделать состаренный снимок карты региона в свиток или раздатку"><i class="fa-solid fa-camera-retro"></i> Снимок карты</button>` : ""}
             ${isGM() && !place.personal && !place.naval && !NAVAL_STAMPS.has(place.stamp) ? `<button type="button" class="vm-btn" data-act-connect-road title="Автоматически проложить плавную дорогу до ближайшего сухопутного тракта"><i class="fa-solid fa-road"></i> Дорога к тракту</button>` : ""}
             ${isGM() && !place.personal ? `<button type="button" class="vm-btn" data-act-toggle-gm><i class="fa-solid ${place.gmOnly ? "fa-eye" : "fa-eye-slash"}"></i> ${place.gmOnly ? "Показать игрокам" : "Скрыть от игроков"}</button>` : ""}
             ${isGM() && place.canonical && place.hasOverride ? `<button type="button" class="vm-btn" data-act-reset><i class="fa-solid fa-rotate-left"></i> Канон</button>` : ""}
@@ -290,7 +665,79 @@ export function installPlaces(ins) {
     `;
     inspectorEl.classList.add("show");
 
+    if (marketPromise) {
+      marketPromise.then(live => {
+        if (!live || !inspectorEl.isConnected || ins.current?.type !== "place" || ins.current?.id !== place.id) return;
+        const chipsEl = inspectorEl.querySelector("[data-mkt-chips]");
+        if (chipsEl && Array.isArray(live.chips)) chipsEl.innerHTML = renderMarketChipsHtml(live.chips);
+        const sumEl = inspectorEl.querySelector("[data-mkt-summary]");
+        if (sumEl && Number.isFinite(Number(live.buyMult))) {
+          const bp = Math.round(Number(live.buyMult) * 100);
+          const sp = Math.round((Number(live.sellMult) || 0.5) * 100);
+          sumEl.innerHTML = `Цены <b>${bp}%</b> · Выкуп <b>${sp}%</b>`;
+        }
+      }).catch(() => { /* fallback already rendered */ });
+    }
+
     inspectorEl.querySelector("[data-ins-close]").onclick = closeInspector;
+    inspectorEl.querySelector("[data-act-calendar]")?.addEventListener("click", () => {
+      game.vedmak?.calendar?.open?.();
+      ctx.closeCurtain?.();
+    });
+    for (const btn of inspectorEl.querySelectorAll("[data-mkt-prof]")) {
+      btn.addEventListener("click", async () => {
+        const prof = btn.dataset.mktProf;
+        const existingProf = dossierShops.find(s => s.profile === prof);
+        if (existingProf) {
+          const doc = await fromUuid(existingProf.uuid);
+          if (doc) {
+            doc.sheet?.render({ force: true });
+            ctx.closeCurtain?.();
+            return;
+          }
+        }
+        const opened = await game.vedmak?.shop?.openForPlace?.({
+          name: place.ru,
+          tier: place.tier || 3,
+          realmId: place.realm || "",
+          profile: prof
+        });
+        if (opened) ctx.closeCurtain?.();
+      });
+    }
+    inspectorEl.querySelector("[data-tome-create]")?.addEventListener("click", async () => {
+      const fn = game.vedmak?.tomes?.openCreate ?? game.vedmak?.tomes?.create;
+      if (typeof fn !== "function") return;
+      const created = await fn({ name: `Записи: ${place.ru}`, subtitle: place.ru });
+      if (created?.uuid) {
+        const updated = await appendTomeUuidToPlace(place, created.uuid, mapId);
+        const fresh = getAllVisiblePlaces(mapId).find(p => p.id === place.id) ?? updated ?? place;
+        showPlace(fresh);
+      }
+    });
+    for (const btn of inspectorEl.querySelectorAll("[data-tome-open]")) {
+      btn.addEventListener("click", async () => {
+        const doc = await fromUuid(btn.dataset.tomeOpen);
+        if (!doc) return;
+        if (!isGM() && !doc.testUserPermission?.(game.user, "OBSERVER")) return;
+        doc.sheet?.render({ force: true });
+      });
+    }
+    for (const btn of inspectorEl.querySelectorAll("[data-tome-show]")) {
+      btn.addEventListener("click", async () => {
+        const doc = await fromUuid(btn.dataset.tomeShow);
+        if (doc) await game.vedmak?.tomes?.show?.(doc);
+      });
+    }
+    for (const btn of inspectorEl.querySelectorAll("[data-tome-item]")) {
+      btn.addEventListener("click", async () => {
+        const doc = await fromUuid(btn.dataset.tomeItem);
+        if (doc) await game.vedmak?.tomes?.giveAsItem?.(doc);
+      });
+    }
+    inspectorEl.querySelector("[data-act-snapshot]")?.addEventListener("click", () => {
+      ctx.captureSnapshot?.({ title: place.ru, subtitle: realmName, place });
+    });
     inspectorEl.querySelector("[data-act-wanted-region]")?.addEventListener("click", ev => {
       const reg = ev.currentTarget.dataset.actWantedRegion;
       game.vedmak?.contracts?.open?.({ tab: "wanted", region: reg });
@@ -464,6 +911,26 @@ export function installPlaces(ins) {
     const actors = [...(game.actors ?? [])].sort((a, b) => a.name.localeCompare(b.name, "ru"));
     const scenes = [...(game.scenes ?? [])].sort((a, b) => a.name.localeCompare(b.name, "ru"));
     const journals = [...(game.journal ?? [])].sort((a, b) => a.name.localeCompare(b.name, "ru"));
+    const gm = isGM();
+    const visibleJournals = journals.filter(j => gm || j.testUserPermission?.(game.user, "OBSERVER"));
+    const visibleTomes = visibleJournals.filter(j => isTomeDoc(j));
+    const visibleOtherJournals = visibleJournals.filter(j => !isTomeDoc(j));
+    let boundTomeUuids = normalizeTomeUuids(place?.tomeUuids).filter(uuid => {
+      if (gm) return true;
+      const doc = fromUuidSync(uuid);
+      return Boolean(doc && doc.testUserPermission?.(game.user, "OBSERVER"));
+    });
+
+    const tomePickerOptsHtml = (() => {
+      const parts = [];
+      if (visibleTomes.length) {
+        parts.push(`<optgroup label="Ведьмачьи фолианты, свитки и таблички">${visibleTomes.map(j => `<option value="${escHtml(j.uuid)}">${escHtml(j.name)}</option>`).join("")}</optgroup>`);
+      }
+      if (visibleOtherJournals.length) {
+        parts.push(`<optgroup label="Прочие журналы">${visibleOtherJournals.map(j => `<option value="${escHtml(j.uuid)}">${escHtml(j.name)}</option>`).join("")}</optgroup>`);
+      }
+      return parts.join("");
+    })();
 
     const body = `
       <div class="vm-row2">
@@ -568,6 +1035,27 @@ export function installPlaces(ins) {
 
       ${!isSimplePin ? `
         <div class="vm-field">
+          <label>Заметки о рынке и торговле (видно игрокам)</label>
+          <textarea name="marketNotes" rows="2" placeholder="Специализация ярмарки, ремесленные гильдии, пошлины…">${escHtml(place?.marketNotes || "")}</textarea>
+        </div>
+      ` : ""}
+
+      <div class="vm-field">
+        <label>Привязанные фолианты, свитки и таблички</label>
+        <div class="vm-tome-chips" data-tome-chips></div>
+        ${visibleJournals.length ? `
+          <div class="vm-tome-pick-row">
+            <select data-tome-pick>
+              <option value="">— Выбрать фолиант или журнал —</option>
+              ${tomePickerOptsHtml}
+            </select>
+            <button type="button" class="vm-btn" data-tome-add><i class="fa-solid fa-plus"></i> Привязать</button>
+          </div>
+        ` : `<div class="vm-tome-empty">Нет доступных фолиантов или журналов для привязки.</div>`}
+      </div>
+
+      ${!isSimplePin ? `
+        <div class="vm-field">
           <label>Тайные заметки ведущего</label>
           <textarea name="gmNotes" rows="2">${escHtml(place?.gmNotes || "")}</textarea>
         </div>
@@ -610,6 +1098,44 @@ export function installPlaces(ins) {
             + lvls.map(l => `<option value="${escHtml(l.id)}">${escHtml(l.name)}</option>`).join("");
         });
       }
+      const tomeChipsEl = root.querySelector("[data-tome-chips]");
+      const tomePickSel = root.querySelector("[data-tome-pick]");
+      const renderTomeChips = () => {
+        if (!tomeChipsEl) return;
+        if (!boundTomeUuids.length) {
+          tomeChipsEl.innerHTML = `<span class="vm-tome-none">Пока ничего не привязано</span>`;
+          return;
+        }
+        tomeChipsEl.innerHTML = boundTomeUuids.map(uuid => {
+          const doc = fromUuidSync(uuid);
+          const fm = tomeFormatMeta(doc);
+          const label = doc?.name || uuid;
+          return `
+            <span class="vm-tome-chip">
+              <i class="fa-solid ${escHtml(fm.icon)}"></i>
+              <span>${escHtml(label)}</span>
+              <button type="button" data-tome-rm="${escHtml(uuid)}" title="Отвязать">&times;</button>
+            </span>
+          `;
+        }).join("");
+        for (const rmBtn of tomeChipsEl.querySelectorAll("[data-tome-rm]")) {
+          rmBtn.onclick = () => {
+            boundTomeUuids = boundTomeUuids.filter(u => u !== rmBtn.dataset.tomeRm);
+            renderTomeChips();
+          };
+        }
+      };
+      renderTomeChips();
+      root.querySelector("[data-tome-add]")?.addEventListener("click", () => {
+        const picked = String(tomePickSel?.value || "").trim();
+        if (!picked) return;
+        if (!boundTomeUuids.includes(picked)) {
+          boundTomeUuids = normalizeTomeUuids([...boundTomeUuids, picked]);
+          renderTomeChips();
+        }
+        if (tomePickSel) tomePickSel.value = "";
+      });
+
       root.querySelector("[data-m-save]").onclick = async () => {
         const val = n => root.querySelector(`[name="${n}"]`)?.value ?? "";
         const data = {
@@ -623,6 +1149,8 @@ export function installPlaces(ins) {
           sceneUuid: isSimplePin ? "" : val("sceneUuid"),
           sceneLevelId: isSimplePin ? "" : val("sceneLevelId"),
           journalUuid: isSimplePin ? "" : val("journalUuid"),
+          tomeUuids: boundTomeUuids,
+          marketNotes: isSimplePin ? "" : val("marketNotes").trim(),
           desc: val("desc").trim(),
           gmNotes: isSimplePin ? "" : val("gmNotes").trim(),
           gmOnly: isSimplePin ? false : !!root.querySelector('[name="gmOnly"]')?.checked,
