@@ -1,0 +1,16 @@
+# Vendored libraries and pre-rendered map tiles / media
+lib/
+tiles/
+assets/
+data/
+fonts/
+glyphs/
+
+# Generated esbuild bundles (source is module/)
+chunks/
+vedmak-map.bundle.mjs
+terrain-worker.bundle.mjs
+forest-worker.bundle.mjs
+
+# Graphify output itself
+graphify-out/

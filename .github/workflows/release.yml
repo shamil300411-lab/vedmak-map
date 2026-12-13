@@ -1,0 +1,55 @@
+# Выпуск модуля карты Континента: проверка → сборка без служебных файлов → архив → GitHub Release.
+# Запуск — кнопкой Run workflow во вкладке Actions (версия берётся из module.json, тег vX.Y.Z создаётся сам)
+# или отправкой тега vX.Y.Z (обязан совпадать с версией в module.json).
+# Ссылка для установки в Foundry VTT v14 (манифест):
+#   https://github.com/shamil300411-lab/vedmak-map/releases/latest/download/module.json
+name: Выпуск
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Версия
+        id: ver
+        run: |
+          ver="$(node -p "require('./module.json').version")"
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "${GITHUB_REF_NAME#v}" != "$ver" ]; then
+            echo "::error::Тег $GITHUB_REF_NAME, а в module.json версия $ver — поднимите версию в module.json"
+            exit 1
+          fi
+          if gh release view "v$ver" >/dev/null 2>&1; then
+            echo "::error::Выпуск v$ver уже есть — поднимите версию в module.json"
+            exit 1
+          fi
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      - name: tools/check.mjs
+        run: node tools/check.mjs
+
+      - name: Сборка выпуска
+        run: node tools/release.mjs "${{ steps.ver.outputs.version }}"
+
+      - name: Архив
+        run: cd dist/vedmak-map && zip -qr ../vedmak-map.zip .
+
+      - name: GitHub Release
+        run: |
+          gh release create "v${{ steps.ver.outputs.version }}" dist/module.json dist/vedmak-map.zip \
+            --target "$GITHUB_SHA" --title "Карта Континента (Ведьмак: НРИ) ${{ steps.ver.outputs.version }}" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

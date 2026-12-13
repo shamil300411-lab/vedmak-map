@@ -1,0 +1,494 @@
+{
+  "tree_spruce_a": {
+    "w": 259,
+    "h": 260,
+    "ax": 0.4981,
+    "ay": 0.9308
+  },
+  "tree_spruce_b": {
+    "w": 187,
+    "h": 260,
+    "ax": 0.4492,
+    "ay": 0.9308
+  },
+  "tree_dark_fir": {
+    "w": 90,
+    "h": 260,
+    "ax": 0.5,
+    "ay": 0.9308
+  },
+  "tree_pine": {
+    "w": 205,
+    "h": 260,
+    "ax": 0.4927,
+    "ay": 0.9308
+  },
+  "tree_old_oak": {
+    "w": 260,
+    "h": 228,
+    "ax": 0.4654,
+    "ay": 0.9298
+  },
+  "tree_oak_birch": {
+    "w": 260,
+    "h": 256,
+    "ax": 0.5731,
+    "ay": 0.9297
+  },
+  "tree_birch_grove": {
+    "w": 204,
+    "h": 260,
+    "ax": 0.5049,
+    "ay": 0.9308
+  },
+  "tree_aspen_cold": {
+    "w": 239,
+    "h": 260,
+    "ax": 0.4937,
+    "ay": 0.9308
+  },
+  "tree_deadwood": {
+    "w": 236,
+    "h": 260,
+    "ax": 0.5,
+    "ay": 0.9308
+  },
+  "marsh_tuft": {
+    "w": 232,
+    "h": 240,
+    "ax": 0.5,
+    "ay": 0.9292
+  },
+  "tree_brokilon_oak": {
+    "w": 360,
+    "h": 346,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_brokilon_yew": {
+    "w": 360,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_brokilon_canopy": {
+    "w": 360,
+    "h": 316,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_brokilon_spire": {
+    "w": 271,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_brokilon_hollow": {
+    "w": 360,
+    "h": 319,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_brok_ancient_giant": {
+    "w": 314,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_brok_birch_em": {
+    "w": 262,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_toussaint_cyp": {
+    "w": 178,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_toussaint_olive": {
+    "w": 360,
+    "h": 333,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_toussaint_gld": {
+    "w": 360,
+    "h": 347,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_nilf_holm_oak": {
+    "w": 360,
+    "h": 260,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_med_pine_lone": {
+    "w": 306,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_med_olive_pair": {
+    "w": 354,
+    "h": 268,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_med_cypress_pair": {
+    "w": 143,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_med_oak_lone": {
+    "w": 354,
+    "h": 334,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_tous_cypress_trio": {
+    "w": 154,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_tous_stonepine_wide": {
+    "w": 360,
+    "h": 340,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_tous_olive_ancient": {
+    "w": 345,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_tous_walnut_warm": {
+    "w": 336,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_tous_poplar_gold": {
+    "w": 230,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_tous_laurel_grove": {
+    "w": 360,
+    "h": 334,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_tous_oak_sun": {
+    "w": 360,
+    "h": 269,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_tous_almond_blush": {
+    "w": 360,
+    "h": 334,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_temp_oak": {
+    "w": 360,
+    "h": 319,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_temp_linden": {
+    "w": 357,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_birch_warm": {
+    "w": 320,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_temp_beech": {
+    "w": 320,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_temp_oak_lone": {
+    "w": 357,
+    "h": 286,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_temp_elm_ash": {
+    "w": 229,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_temp_hornbeam": {
+    "w": 302,
+    "h": 330,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_slav_maple_gld": {
+    "w": 360,
+    "h": 349,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_slav_poplar_pair": {
+    "w": 169,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_slav_chestnut": {
+    "w": 357,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_slav_oak_gnarl": {
+    "w": 360,
+    "h": 324,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_slav_birch_triplet": {
+    "w": 237,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_slav_ash_spread": {
+    "w": 220,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_slav_beech_copper": {
+    "w": 277,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_slav_coppice_mix": {
+    "w": 249,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_swamp_willow": {
+    "w": 360,
+    "h": 326,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_swamp_willow_lone": {
+    "w": 288,
+    "h": 354,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_swamp_alder": {
+    "w": 347,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_swamp_cypress": {
+    "w": 310,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_swamp_gnarl": {
+    "w": 355,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_skellige_pine": {
+    "w": 360,
+    "h": 358,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_skellige_juniper": {
+    "w": 360,
+    "h": 308,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_alpine_larch": {
+    "w": 321,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_boreal_pine_lone": {
+    "w": 207,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_boreal_spruce_pair": {
+    "w": 195,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_bor_spruce_tall": {
+    "w": 184,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_bor_pine_crook": {
+    "w": 192,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_bor_fir_trio": {
+    "w": 219,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_bor_larch_lone": {
+    "w": 161,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_skel_windpine": {
+    "w": 352,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_skel_birch_twist": {
+    "w": 287,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_skel_spruce_cluster": {
+    "w": 265,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_alp_cedar_old": {
+    "w": 360,
+    "h": 323,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_savannah_acacia": {
+    "w": 360,
+    "h": 259,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_acacia_lone": {
+    "w": 351,
+    "h": 255,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_savannah_pair": {
+    "w": 357,
+    "h": 346,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_ofir_baobab": {
+    "w": 360,
+    "h": 344,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_ofir_fanpalm": {
+    "w": 252,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_jungle_banyan": {
+    "w": 360,
+    "h": 326,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_jungle_dome": {
+    "w": 360,
+    "h": 329,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_jungle_mound": {
+    "w": 351,
+    "h": 224,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_jungle_mahogany": {
+    "w": 184,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_palm_oasis": {
+    "w": 328,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_exo_acacia_wide": {
+    "w": 360,
+    "h": 270,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_exo_date_trio": {
+    "w": 278,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_exo_jungle_kapok": {
+    "w": 308,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "tree_exo_steppe_elm": {
+    "w": 336,
+    "h": 360,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "desert_scrub": {
+    "w": 331,
+    "h": 279,
+    "ax": 0.5,
+    "ay": 0.88
+  },
+  "desert_deadwood": {
+    "w": 236,
+    "h": 260,
+    "ax": 0.5,
+    "ay": 0.88
+  }
+}

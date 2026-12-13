@@ -1,0 +1,1630 @@
+[
+  {
+    "id": "lan_exeter",
+    "ru": "Лан Эксетер",
+    "realm": "kovir",
+    "tier": 1,
+    "stamp": "kovir_venice",
+    "lng": -8.45,
+    "lat": 14.7,
+    "desc": "Зимняя столица Ковира и Повисса, северная «Венеция» каналов и богатейших купцов."
+  },
+  {
+    "id": "pont_vanis",
+    "ru": "Понт Ванис",
+    "realm": "kovir",
+    "tier": 1,
+    "stamp": "port_harbor",
+    "lng": -7.78,
+    "lat": 13.52,
+    "desc": "Летняя столица Ковира и Повисса у залива Пракседы, центр северного судостроения."
+  },
+  {
+    "id": "narok",
+    "ru": "Нарок",
+    "realm": "kovir",
+    "tier": 3,
+    "stamp": "city_narok",
+    "lng": -10.8,
+    "lat": 15.4,
+    "desc": "Суровая северная марка Повисса среди снежных гор и фьордов."
+  },
+  {
+    "id": "talgar",
+    "ru": "Тальгар",
+    "realm": "kovir",
+    "tier": 3,
+    "stamp": "city_talgar",
+    "lng": -7.2,
+    "lat": 15.65,
+    "desc": "Горнорудный край Ковира у Драконьих гор."
+  },
+  {
+    "id": "velhad",
+    "ru": "Вельхад",
+    "realm": "kovir",
+    "tier": 4,
+    "stamp": "city_velhad",
+    "lng": -9.55,
+    "lat": 15.6,
+    "desc": "Северная долина у истоков реки Танго."
+  },
+  {
+    "id": "kaer_seren",
+    "ru": "Каэр Серен",
+    "realm": "kovir",
+    "tier": 2,
+    "stamp": "city_kaer_seren",
+    "lng": -11.45,
+    "lat": 14.05,
+    "desc": "Разрушенная крепость Школы Грифона на утёсах Повисса над Великим морем."
+  },
+  {
+    "id": "inis_porhoet",
+    "ru": "Инис Порхоэт",
+    "realm": "kovir",
+    "tier": 4,
+    "stamp": "city_inis_porhoet",
+    "lng": -11.2,
+    "lat": 11.92,
+    "desc": "Одинокий скалистый остров у входа в залив Пракседы."
+  },
+  {
+    "id": "hengfors",
+    "ru": "Хенгфорс",
+    "realm": "hengfors",
+    "tier": 1,
+    "stamp": "city_hengfors",
+    "lng": -1.8,
+    "lat": 14.4,
+    "desc": "Столица Хенгфорсской лиги и Каингорна, главный торговый узел предгорий."
+  },
+  {
+    "id": "creyden",
+    "ru": "Крейден",
+    "realm": "hengfors",
+    "tier": 3,
+    "stamp": "city_creyden",
+    "lng": -3.85,
+    "lat": 15.05,
+    "desc": "Северное княжество лиги, известное древними суевериями."
+  },
+  {
+    "id": "malleore",
+    "ru": "Маллеоре",
+    "realm": "hengfors",
+    "tier": 3,
+    "stamp": "city_malleore",
+    "lng": -3,
+    "lat": 14.2,
+    "desc": "Малое королевство в составе Хенгфорсской лиги."
+  },
+  {
+    "id": "holopole",
+    "ru": "Холополье",
+    "realm": "hengfors",
+    "tier": 3,
+    "stamp": "city_holopole",
+    "lng": -1.15,
+    "lat": 15.1,
+    "desc": "Восточный оплот лиги у Пустельжьих гор."
+  },
+  {
+    "id": "blaviken",
+    "ru": "Блавикен",
+    "realm": "redania",
+    "tier": 2,
+    "stamp": "city_blaviken",
+    "lng": -4.5,
+    "lat": 13.18,
+    "desc": "Прибрежный городок, где Геральт обрёл прозвище «Мясник из Блавикена»."
+  },
+  {
+    "id": "yspaden",
+    "ru": "Испаден",
+    "realm": "hengfors",
+    "tier": 4,
+    "stamp": "city_yspaden",
+    "lng": -4.25,
+    "lat": 13.55,
+    "desc": "Небольшое поселение в Ямурлаке на пути к Блавикену."
+  },
+  {
+    "id": "gelibol",
+    "ru": "Гелибол",
+    "realm": "redania",
+    "tier": 3,
+    "stamp": "city_gelibol",
+    "lng": -1.1,
+    "lat": 13.7,
+    "desc": "Укреплённая марка между Хенгфорсом и Каэдвеном."
+  },
+  {
+    "id": "ard_carraigh",
+    "ru": "Ард Каррайг",
+    "realm": "kaedwen",
+    "tier": 1,
+    "stamp": "capital_castle",
+    "lng": 2.05,
+    "lat": 13.85,
+    "desc": "Столица Каэдвена, мрачная каменная цитадель; с 1272 года под рукой Редании."
+  },
+  {
+    "id": "ban_ard",
+    "ru": "Бан Ард",
+    "realm": "kaedwen",
+    "tier": 2,
+    "stamp": "city_ban_ard",
+    "lng": 4.75,
+    "lat": 12.7,
+    "desc": "Знаменитая академия чародеев-мужчин у подножия Синих гор."
+  },
+  {
+    "id": "kaer_morhen",
+    "ru": "Каэр Морхен",
+    "realm": "kaedwen",
+    "tier": 1,
+    "stamp": "witcher_keep",
+    "lng": 5.45,
+    "lat": 14.9,
+    "desc": "«Крепость Старого Моря» — древний оплот ведьмаков Школы Волка в Синих горах."
+  },
+  {
+    "id": "daevon",
+    "ru": "Даэвон",
+    "realm": "kaedwen",
+    "tier": 3,
+    "stamp": "city_daevon",
+    "lng": 1.45,
+    "lat": 14.15,
+    "desc": "Северный город Каэдвена у верховьев Буины."
+  },
+  {
+    "id": "shaerrawedd",
+    "ru": "Шаэрраведд",
+    "realm": "kaedwen",
+    "tier": 2,
+    "stamp": "city_shaerrawedd",
+    "lng": 2.8,
+    "lat": 12.2,
+    "desc": "Древние руины эльфийского дворца белых роз в глухой чаще Каэдвена."
+  },
+  {
+    "id": "ban_glean",
+    "ru": "Бан Глеан",
+    "realm": "kaedwen",
+    "tier": 3,
+    "stamp": "city_ban_glean",
+    "lng": 2.45,
+    "lat": 11.65,
+    "desc": "Пограничный город на юге Каэдвена."
+  },
+  {
+    "id": "leyda",
+    "ru": "Лейда",
+    "realm": "kaedwen",
+    "tier": 3,
+    "stamp": "city_leyda",
+    "lng": 3.95,
+    "lat": 11.45,
+    "desc": "Крепость в долине верхнего Понтара."
+  },
+  {
+    "id": "loc_muinne",
+    "ru": "Лок Муинне",
+    "realm": "kaedwen",
+    "tier": 2,
+    "stamp": "city_loc_muinne",
+    "lng": 5.5,
+    "lat": 11.65,
+    "desc": "Древний эльфийский город в Синих горах, место рокового съезда чародеев."
+  },
+  {
+    "id": "est_haemlet",
+    "ru": "Эст Хаэмлет",
+    "realm": "kaedwen",
+    "tier": 4,
+    "stamp": "city_est_haemlet",
+    "lng": 1.95,
+    "lat": 14.85,
+    "desc": "Далёкое таёжное поселение на севере Каэдвена."
+  },
+  {
+    "id": "dinas_marv",
+    "ru": "Динас Марв (Школа Кота)",
+    "realm": "kaedwen",
+    "tier": 3,
+    "stamp": "city_dinas_marv",
+    "lng": 0.55,
+    "lat": 12.05,
+    "desc": "Заброшенные руины древней цитадели в Пустельжьих горах, некогда принадлежавшие Школе Кота."
+  },
+  {
+    "id": "novigrad",
+    "ru": "Новиград",
+    "realm": "novigrad",
+    "tier": 1,
+    "stamp": "metropolis_north",
+    "lng": -5.66,
+    "lat": 9.52,
+    "desc": "Вольный город и крупнейший мегаполис Севера в дельте Понтара, оплот Церкви Вечного Огня."
+  },
+  {
+    "id": "tretogor",
+    "ru": "Третогор",
+    "realm": "redania",
+    "tier": 1,
+    "stamp": "tretogor_redania",
+    "lng": -4.15,
+    "lat": 10.65,
+    "desc": "Столица Редании и резиденция короля Радовида V Свирепого."
+  },
+  {
+    "id": "oxenfurt",
+    "ru": "Оксенфурт",
+    "realm": "redania",
+    "tier": 2,
+    "stamp": "oxenfurt_academy",
+    "lng": -4.68,
+    "lat": 9.38,
+    "desc": "Прославленный университетский город на островах Понтара."
+  },
+  {
+    "id": "drakenborg",
+    "ru": "Дракенборг",
+    "realm": "redania",
+    "tier": 2,
+    "stamp": "city_drakenborg",
+    "lng": -3.1,
+    "lat": 11,
+    "desc": "Суровая реданская крепость и государственная тюрьма."
+  },
+  {
+    "id": "rinde",
+    "ru": "Ринд",
+    "realm": "redania",
+    "tier": 2,
+    "stamp": "city_rinde",
+    "lng": -3.05,
+    "lat": 10.05,
+    "desc": "Вольный торговый город на северном берегу Понтара."
+  },
+  {
+    "id": "roggeveen",
+    "ru": "Роггевеен",
+    "realm": "redania",
+    "tier": 3,
+    "stamp": "city_roggeveen",
+    "lng": -6.2,
+    "lat": 11.15,
+    "desc": "Прибрежный порт Редании."
+  },
+  {
+    "id": "crinfrid",
+    "ru": "Кринфрид",
+    "realm": "redania",
+    "tier": 3,
+    "stamp": "city_crinfrid",
+    "lng": -3.95,
+    "lat": 12.35,
+    "desc": "Родина знаменитых охотников на драконов — Рубайл из Кринфрида."
+  },
+  {
+    "id": "murivel",
+    "ru": "Муривель",
+    "realm": "redania",
+    "tier": 3,
+    "stamp": "city_murivel",
+    "lng": -1.6,
+    "lat": 10.75,
+    "desc": "Город в реданском приграничье у Понтара."
+  },
+  {
+    "id": "bialy_most",
+    "ru": "Белый Мост",
+    "realm": "redania",
+    "tier": 3,
+    "stamp": "city_bialy_most",
+    "lng": -0.8,
+    "lat": 10.65,
+    "desc": "Ключевая укреплённая переправа через Понтар на линии фронта 1272 года."
+  },
+  {
+    "id": "piana",
+    "ru": "Пьяна",
+    "realm": "redania",
+    "tier": 4,
+    "stamp": "city_piana",
+    "lng": -1.9,
+    "lat": 10.65,
+    "desc": "Селение на берегу Понтара."
+  },
+  {
+    "id": "varburg",
+    "ru": "Варбург",
+    "realm": "redania",
+    "tier": 4,
+    "stamp": "city_varburg",
+    "lng": -2.8,
+    "lat": 12,
+    "desc": "Замок в северной Редании."
+  },
+  {
+    "id": "tridam",
+    "ru": "Тридам",
+    "realm": "redania",
+    "tier": 3,
+    "stamp": "town_fortified",
+    "lng": -3.55,
+    "lat": 13.3,
+    "desc": "Северная пристань Редании, прославленная «тридамским ультиматумом»."
+  },
+  {
+    "id": "troy",
+    "ru": "Трой",
+    "realm": "redania",
+    "tier": 4,
+    "stamp": "city_troy",
+    "lng": -5.05,
+    "lat": 12.05,
+    "desc": "Небольшое селение на реданском тракте."
+  },
+  {
+    "id": "flotsam",
+    "ru": "Флотзам",
+    "realm": "temeria",
+    "tier": 2,
+    "stamp": "city_flotsam",
+    "lng": 0.25,
+    "lat": 10.95,
+    "desc": "Торговый и лесосплавной городок на границе Темерии, Редании и Аэдирна."
+  },
+  {
+    "id": "vizima",
+    "ru": "Вызима",
+    "realm": "temeria",
+    "tier": 1,
+    "stamp": "vizima_lake_palace",
+    "lng": -2.5,
+    "lat": 8.82,
+    "desc": "Столица Темерии на берегу Вызимского озера; в 1272 году — имперская ставка Эмгыра."
+  },
+  {
+    "id": "maribor",
+    "ru": "Марибор",
+    "realm": "temeria",
+    "tier": 2,
+    "stamp": "northern_burg",
+    "lng": -1.25,
+    "lat": 7.15,
+    "desc": "Крупный торговый и укреплённый город южной Темерии."
+  },
+  {
+    "id": "gors_velen",
+    "ru": "Горс Велен",
+    "realm": "temeria",
+    "tier": 2,
+    "stamp": "city_gors_velen",
+    "lng": -4.86,
+    "lat": 7.78,
+    "desc": "Богатый торговый порт напротив острова Танедд."
+  },
+  {
+    "id": "thanedd",
+    "ru": "Остров Танедд (Аретуза)",
+    "realm": "temeria",
+    "tier": 2,
+    "stamp": "mage_tower",
+    "lng": -5.3802,
+    "lat": 8.0827,
+    "desc": "Остров чародеев: академия Аретуза, дворец Гарштанг и руины башни Тор Лара."
+  },
+  {
+    "id": "ellander",
+    "ru": "Элландер (Храм Мелитэле)",
+    "realm": "temeria",
+    "tier": 2,
+    "stamp": "temple_shrine",
+    "lng": -0.65,
+    "lat": 9.15,
+    "desc": "Княжество и знаменитое святилище богини Мелитэле."
+  },
+  {
+    "id": "la_valette",
+    "ru": "Замок Ла Валетт",
+    "realm": "temeria",
+    "tier": 2,
+    "stamp": "fort_border",
+    "lng": -3.55,
+    "lat": 9.65,
+    "desc": "Мощная речная цитадель на Понтаре — ключевой узел северного фронта."
+  },
+  {
+    "id": "wronce",
+    "ru": "Вроницы (Велен)",
+    "realm": "velen",
+    "tier": 2,
+    "stamp": "velen_barony",
+    "lng": -4.15,
+    "lat": 8.7,
+    "desc": "Укреплённая усадьба Кровавого Барона в разорённом войной Велене."
+  },
+  {
+    "id": "bald_mountain",
+    "ru": "Лысая гора (Кривоуховы топи)",
+    "realm": "velen",
+    "tier": 3,
+    "stamp": "swamp_shrine",
+    "lng": -3.65,
+    "lat": 8.2,
+    "desc": "Мрачное капище Хозяек Леса над трясинами Велена."
+  },
+  {
+    "id": "white_orchard",
+    "ru": "Белый Сад",
+    "realm": "temeria",
+    "tier": 3,
+    "stamp": "village_hamlet",
+    "lng": -2.05,
+    "lat": 8.6,
+    "desc": "Темерская деревня на тракте к Вызиме, занятая нильфгаардским гарнизоном."
+  },
+  {
+    "id": "anchor",
+    "ru": "Анкор",
+    "realm": "temeria",
+    "tier": 3,
+    "stamp": "city_anchor",
+    "lng": -3.6,
+    "lat": 7.6,
+    "desc": "Городок на южной дороге из Вызимы."
+  },
+  {
+    "id": "dorian",
+    "ru": "Дориан",
+    "realm": "temeria",
+    "tier": 3,
+    "stamp": "city_dorian",
+    "lng": -3.1,
+    "lat": 7.35,
+    "desc": "Город сыщиков и торговцев в центре Темерии."
+  },
+  {
+    "id": "carreras",
+    "ru": "Каррерас",
+    "realm": "temeria",
+    "tier": 3,
+    "stamp": "city_carreras",
+    "lng": -0.75,
+    "lat": 7.85,
+    "desc": "Старинный город у западных отрогов Махакама."
+  },
+  {
+    "id": "mayena",
+    "ru": "Майена",
+    "realm": "temeria",
+    "tier": 3,
+    "stamp": "city_mayena",
+    "lng": -1.7,
+    "lat": 6.15,
+    "desc": "Крепость на реке Ина на пути в Содден."
+  },
+  {
+    "id": "brenna",
+    "ru": "Бренна",
+    "realm": "temeria",
+    "tier": 3,
+    "stamp": "city_brenna",
+    "lng": -1.35,
+    "lat": 6.65,
+    "desc": "Поле великого сражения Второй Северной войны."
+  },
+  {
+    "id": "cleves",
+    "ru": "Клевес",
+    "realm": "temeria",
+    "tier": 4,
+    "stamp": "city_cleves",
+    "lng": -1.6,
+    "lat": 6.85,
+    "desc": "Поселение у слияния Ины и Хотлы."
+  },
+  {
+    "id": "dorndal",
+    "ru": "Дорндал",
+    "realm": "temeria",
+    "tier": 4,
+    "stamp": "city_dorndal",
+    "lng": -1.4,
+    "lat": 9.35,
+    "desc": "Тихий городок в долине Исмены."
+  },
+  {
+    "id": "mahakam",
+    "ru": "Махакам (Гора Карбон)",
+    "realm": "mahakam",
+    "tier": 1,
+    "stamp": "dwarven_hold",
+    "lng": 0.45,
+    "lat": 7.65,
+    "desc": "Неприступная подгорная держава краснолюдов и гномов, главная кузница всего Континента."
+  },
+  {
+    "id": "vengerberg",
+    "ru": "Венгерберг",
+    "realm": "aedirn",
+    "tier": 1,
+    "stamp": "city_vengerberg",
+    "lng": 3.05,
+    "lat": 8.65,
+    "desc": "Столица Аэдирна, родина Йеннифэр; в 1272 году под нильфгаардской оккупацией."
+  },
+  {
+    "id": "aldersberg",
+    "ru": "Альдерсберг",
+    "realm": "aedirn",
+    "tier": 2,
+    "stamp": "city_aldersberg",
+    "lng": 3.4,
+    "lat": 8,
+    "desc": "Крупный ремесленный город южного Аэдирна."
+  },
+  {
+    "id": "rosberg",
+    "ru": "Росберг",
+    "realm": "aedirn",
+    "tier": 3,
+    "stamp": "city_rosberg",
+    "lng": 2.35,
+    "lat": 9.55,
+    "desc": "Осаждённая крепость Аэдирна из хроники «Кровной вражды»."
+  },
+  {
+    "id": "vergen",
+    "ru": "Верген",
+    "realm": "aedirn",
+    "tier": 2,
+    "stamp": "city_vergen",
+    "lng": 1.8,
+    "lat": 10.7,
+    "desc": "Вольный краснолюдский город в Долине Понтара."
+  },
+  {
+    "id": "guleta",
+    "ru": "Гулета",
+    "realm": "aedirn",
+    "tier": 3,
+    "stamp": "city_guleta",
+    "lng": 1.65,
+    "lat": 8.55,
+    "desc": "Город у восточных перевалов Махакама."
+  },
+  {
+    "id": "hagge",
+    "ru": "Хагге",
+    "realm": "aedirn",
+    "tier": 3,
+    "stamp": "city_hagge",
+    "lng": 0.9,
+    "lat": 10.95,
+    "desc": "Пограничная крепость на южном берегу Понтара."
+  },
+  {
+    "id": "eisenlaan",
+    "ru": "Эйзенлаан",
+    "realm": "aedirn",
+    "tier": 4,
+    "stamp": "city_eisenlaan",
+    "lng": 1.75,
+    "lat": 9.25,
+    "desc": "Железоделательный городок у предгорий Махакама."
+  },
+  {
+    "id": "dol_blathanna",
+    "ru": "Дол Блатанна",
+    "realm": "dol_blathanna",
+    "tier": 1,
+    "stamp": "elven_ruins",
+    "lng": 4.3,
+    "lat": 10.45,
+    "desc": "«Долина Цветов» — вассальное эльфийское княжество Францески Финдабаир под протекторатом Нильфгаарда."
+  },
+  {
+    "id": "rivia",
+    "ru": "Ривия",
+    "realm": "lyria",
+    "tier": 1,
+    "stamp": "city_rivia",
+    "lng": 3.05,
+    "lat": 6.95,
+    "desc": "Крупный город у озера и оплот королевы Мэвы, захваченный Нильфгаардом в 1272 году."
+  },
+  {
+    "id": "lyria",
+    "ru": "Лирия",
+    "realm": "lyria",
+    "tier": 1,
+    "stamp": "city_lyria",
+    "lng": 4.5,
+    "lat": 7.5,
+    "desc": "Восточная столица Лирии и Ривии у подножия Огненных гор."
+  },
+  {
+    "id": "spalla",
+    "ru": "Спалла",
+    "realm": "lyria",
+    "tier": 3,
+    "stamp": "city_spalla",
+    "lng": 3.55,
+    "lat": 6.6,
+    "desc": "Крепость на берегу Яруги."
+  },
+  {
+    "id": "scala",
+    "ru": "Скала",
+    "realm": "lyria",
+    "tier": 3,
+    "stamp": "city_scala",
+    "lng": 4.05,
+    "lat": 6.65,
+    "desc": "Укреплённая переправа в долине Яруги."
+  },
+  {
+    "id": "yaruga_bridge",
+    "ru": "Мост на Яруге (Дранг)",
+    "realm": "angren",
+    "tier": 3,
+    "stamp": "city_yaruga_bridge",
+    "lng": 2.05,
+    "lat": 6.08,
+    "desc": "Знаменитая переправа, где королева Мэва посвятила Геральта в рыцари Ривии."
+  },
+  {
+    "id": "cidaris",
+    "ru": "Цидарис",
+    "realm": "cidaris",
+    "tier": 2,
+    "stamp": "city_cidaris",
+    "lng": -6.7928,
+    "lat": 7.8632,
+    "desc": "Морское королевство и крупный порт на пути к Скеллиге и Офиру."
+  },
+  {
+    "id": "bremervoord",
+    "ru": "Бремервоорд",
+    "realm": "cidaris",
+    "tier": 3,
+    "stamp": "city_bremervoord",
+    "lng": -7.75,
+    "lat": 7,
+    "desc": "Приморское княжество на скалистом мысу у Великого моря."
+  },
+  {
+    "id": "kerack",
+    "ru": "Керак",
+    "realm": "cidaris",
+    "tier": 2,
+    "stamp": "city_kerack",
+    "lng": -5.8937,
+    "lat": 6.6863,
+    "desc": "Портовый город у устья Адалатте."
+  },
+  {
+    "id": "duen_canell",
+    "ru": "Дуэн Канелл",
+    "realm": "brokilon",
+    "tier": 1,
+    "stamp": "brokilon_tree",
+    "lng": -4.05,
+    "lat": 5.75,
+    "desc": "Сердце древнего леса Брокилон, неприступное святилище дриад и королевы Эитнэ."
+  },
+  {
+    "id": "nastrog",
+    "ru": "Настрог",
+    "realm": "verden",
+    "tier": 3,
+    "stamp": "city_nastrog",
+    "lng": -5.15,
+    "lat": 4.25,
+    "desc": "Береговая крепость Вердена у устья Яруги."
+  },
+  {
+    "id": "rozrog",
+    "ru": "Розрог",
+    "realm": "verden",
+    "tier": 3,
+    "stamp": "city_rozrog",
+    "lng": -4.7,
+    "lat": 4.35,
+    "desc": "Укреплённый замок Вердена у границы Брокилона."
+  },
+  {
+    "id": "bodrog",
+    "ru": "Бодрог",
+    "realm": "verden",
+    "tier": 4,
+    "stamp": "city_bodrog",
+    "lng": -4.35,
+    "lat": 4.35,
+    "desc": "Сторожевой замок Вердена над Яругой."
+  },
+  {
+    "id": "brugge",
+    "ru": "Бругге",
+    "realm": "brugge",
+    "tier": 2,
+    "stamp": "city_brugge",
+    "lng": -2.05,
+    "lat": 5.8,
+    "desc": "Столица Бругге на берегу Ины, важный узел дорог к Яруге."
+  },
+  {
+    "id": "dillingen",
+    "ru": "Диллинген",
+    "realm": "brugge",
+    "tier": 3,
+    "stamp": "city_dillingen",
+    "lng": -2.9,
+    "lat": 4.7,
+    "desc": "Речной город на северном берегу Яруги."
+  },
+  {
+    "id": "sodden_hill",
+    "ru": "Содденский холм",
+    "realm": "sodden",
+    "tier": 2,
+    "stamp": "ruins_battle",
+    "lng": -0.15,
+    "lat": 5.15,
+    "desc": "Мемориальный обелиск Четырнадцати с Холма на месте великой битвы с Нильфгаардом."
+  },
+  {
+    "id": "vidort",
+    "ru": "Видорт",
+    "realm": "sodden",
+    "tier": 3,
+    "stamp": "city_vidort",
+    "lng": -1.65,
+    "lat": 4.95,
+    "desc": "Содденская крепость на речной переправе."
+  },
+  {
+    "id": "armerya",
+    "ru": "Армерия",
+    "realm": "sodden",
+    "tier": 4,
+    "stamp": "city_armerya",
+    "lng": -1.45,
+    "lat": 5.15,
+    "desc": "Укреплённая застава у Соддена."
+  },
+  {
+    "id": "caed_dhu",
+    "ru": "Каэд Ду (Ангрен)",
+    "realm": "angren",
+    "tier": 3,
+    "stamp": "city_caed_dhu",
+    "lng": 1.65,
+    "lat": 5.65,
+    "desc": "Тёмный лес друидов и партизан в болотистом Ангрене."
+  },
+  {
+    "id": "ysgith",
+    "ru": "Йсгит",
+    "realm": "angren",
+    "tier": 4,
+    "stamp": "city_ysgith",
+    "lng": 0.75,
+    "lat": 5.8,
+    "desc": "Зловещие трясины и руины в сердце Ангрена."
+  },
+  {
+    "id": "kaer_trolde",
+    "ru": "Каэр Трольде (Ард Скеллиг)",
+    "realm": "skellige",
+    "tier": 1,
+    "stamp": "skellige_hold",
+    "lng": -8.18,
+    "lat": 3.28,
+    "desc": "Твердыня клана ан Крайт и главная гавань островов Скеллиге."
+  },
+  {
+    "id": "kaer_muire",
+    "ru": "Каэр Мюир",
+    "realm": "skellige",
+    "tier": 3,
+    "stamp": "city_kaer_muire",
+    "lng": -8.06,
+    "lat": 2.54,
+    "desc": "Скальная крепость клана Друммонд на юге Ард Скеллига."
+  },
+  {
+    "id": "gedyneith",
+    "ru": "Гединейт (Священный дуб)",
+    "realm": "skellige",
+    "tier": 3,
+    "stamp": "city_gedyneith",
+    "lng": -7.7854,
+    "lat": 3.0677,
+    "desc": "Священная роща друидов Скеллиге на востоке Ард Скеллига."
+  },
+  {
+    "id": "an_skellig",
+    "ru": "Ан Скеллиг (Уриалла)",
+    "realm": "skellige",
+    "tier": 3,
+    "stamp": "skellige_village",
+    "lng": -7.86,
+    "lat": 3.88,
+    "desc": "Северный остров Скеллиге, вотчина клана Туирсеах."
+  },
+  {
+    "id": "spikeroog",
+    "ru": "Спикероог (Сворлаг)",
+    "realm": "skellige",
+    "tier": 3,
+    "stamp": "city_spikeroog",
+    "lng": -8.72,
+    "lat": 3.7,
+    "desc": "Остров клана Броквар с суровыми фьордами."
+  },
+  {
+    "id": "undvik",
+    "ru": "Ундвик",
+    "realm": "skellige",
+    "tier": 3,
+    "stamp": "city_undvik",
+    "lng": -8.8,
+    "lat": 2.84,
+    "desc": "Опустошённый остров клана Тордаррох — владение ледяного великана."
+  },
+  {
+    "id": "hindarsfjall",
+    "ru": "Хиндарсфьялль (Ларвик)",
+    "realm": "skellige",
+    "tier": 3,
+    "stamp": "city_hindarsfjall",
+    "lng": -7.12,
+    "lat": 3.2,
+    "desc": "Священный остров богини Фрейи и клана Хеймэй."
+  },
+  {
+    "id": "faroe",
+    "ru": "Фареры (Харвикен)",
+    "realm": "skellige",
+    "tier": 3,
+    "stamp": "city_faroe",
+    "lng": -8.16,
+    "lat": 2.04,
+    "desc": "Южный остров Скеллиге, база морских рейдеров клана Димун."
+  },
+  {
+    "id": "cintra",
+    "ru": "Цинтра",
+    "realm": "cintra",
+    "tier": 1,
+    "stamp": "cintra_citadel",
+    "lng": -4.65,
+    "lat": 3.75,
+    "desc": "Легендарная приморская столица у устья Яруги, ныне провинция Нильфгаардской империи."
+  },
+  {
+    "id": "attre",
+    "ru": "Аттре",
+    "realm": "attre",
+    "tier": 3,
+    "stamp": "city_attre",
+    "lng": -4.6,
+    "lat": 2.7,
+    "desc": "Прибрежное княжество южнее Цинтры у долины Марнадаль."
+  },
+  {
+    "id": "tigg",
+    "ru": "Тигг",
+    "realm": "cintra",
+    "tier": 4,
+    "stamp": "city_tigg",
+    "lng": -3.3,
+    "lat": 2.9,
+    "desc": "Крепость в предгорьях Амелла."
+  },
+  {
+    "id": "ortagor",
+    "ru": "Ортагор",
+    "realm": "cintra",
+    "tier": 4,
+    "stamp": "city_ortagor",
+    "lng": -2.35,
+    "lat": 3.3,
+    "desc": "Селение в восточной Цинтре."
+  },
+  {
+    "id": "haern_caduch",
+    "ru": "Хэрн Кадух (Школа Медведя)",
+    "realm": "nazair",
+    "tier": 2,
+    "stamp": "city_haern_caduch",
+    "lng": -0.2,
+    "lat": 3.05,
+    "desc": "Суровая высокогорная твердыня ведьмаков Школы Медведя в хребте Амелл."
+  },
+  {
+    "id": "belhaven",
+    "ru": "Бельхавен",
+    "realm": "nazair",
+    "tier": 2,
+    "stamp": "city_belhaven",
+    "lng": 1.4,
+    "lat": 2.5,
+    "desc": "Богатый горнорудный город в Назаире на подступах к Туссенту."
+  },
+  {
+    "id": "rhys_rhun",
+    "ru": "Рис-Рун",
+    "realm": "nazair",
+    "tier": 3,
+    "stamp": "city_rhys_rhun",
+    "lng": -3.45,
+    "lat": 1.25,
+    "desc": "Имперский замок в западном Назаире."
+  },
+  {
+    "id": "assengard",
+    "ru": "Ассенгард",
+    "realm": "nazair",
+    "tier": 2,
+    "stamp": "city_assengard",
+    "lng": -1.4,
+    "lat": 1.25,
+    "desc": "Крупная крепость Назаира у южных склонов Амелла."
+  },
+  {
+    "id": "neureuth",
+    "ru": "Нойройт",
+    "realm": "nazair",
+    "tier": 3,
+    "stamp": "city_neureuth",
+    "lng": -1.05,
+    "lat": 0.75,
+    "desc": "Провинциальный город Назаира."
+  },
+  {
+    "id": "caravista",
+    "ru": "Карависта",
+    "realm": "nazair",
+    "tier": 3,
+    "stamp": "city_caravista",
+    "lng": 0.75,
+    "lat": 0.05,
+    "desc": "Город в долине Суддут на восточном тракте."
+  },
+  {
+    "id": "beauclair",
+    "ru": "Боклер",
+    "realm": "toussaint",
+    "tier": 1,
+    "stamp": "toussaint_palace",
+    "lng": 3.44,
+    "lat": 1.14,
+    "desc": "Сказочная белокаменная столица княжества Туссент над лазурным озером Селави — край вина, турниров и рыцарей."
+  },
+  {
+    "id": "corvo_bianco",
+    "ru": "Корво Бьянко",
+    "realm": "toussaint",
+    "tier": 3,
+    "stamp": "city_corvo_bianco",
+    "lng": 3.08,
+    "lat": 1.54,
+    "desc": "Знаменитое винодельческое поместье на солнечных террасах к северу от Боклера."
+  },
+  {
+    "id": "castel_ravello",
+    "ru": "Кастель Равелло",
+    "realm": "toussaint",
+    "tier": 3,
+    "stamp": "nilfgaard_villa",
+    "lng": 2.48,
+    "lat": 1.08,
+    "desc": "Крупнейшая княжеская винодельня в западной долине Сансретура."
+  },
+  {
+    "id": "dun_tynne",
+    "ru": "Дун Тинне",
+    "realm": "toussaint",
+    "tier": 3,
+    "stamp": "city_dun_tynne",
+    "lng": 4.02,
+    "lat": 1.68,
+    "desc": "Родовой замок на восточных холмах Туссента."
+  },
+  {
+    "id": "pomerol",
+    "ru": "Помероль",
+    "realm": "toussaint",
+    "tier": 3,
+    "stamp": "city_pomerol",
+    "lng": 3.68,
+    "lat": 2.22,
+    "desc": "Северо-восточный замок у горных ворот Туссента."
+  },
+  {
+    "id": "tesham_mutna",
+    "ru": "Тесхам Мутна",
+    "realm": "toussaint",
+    "tier": 3,
+    "stamp": "city_tesham_mutna",
+    "lng": 4.3,
+    "lat": 0.98,
+    "desc": "Древняя вампирская цитадель в уединённых восточных отрогах Туссента."
+  },
+  {
+    "id": "caed_myrkvid",
+    "ru": "Каэд Мырквид",
+    "realm": "toussaint",
+    "tier": 3,
+    "stamp": "city_caed_myrkvid",
+    "lng": 2.45,
+    "lat": 2.15,
+    "desc": "Священная дубовая роща друидов у южного подножия горы Горгона."
+  },
+  {
+    "id": "metinna",
+    "ru": "Метинна",
+    "realm": "metinna",
+    "tier": 1,
+    "stamp": "city_metinna",
+    "lng": -1.6,
+    "lat": -1.9,
+    "desc": "Столица степной провинции Метинна, славной коневодством."
+  },
+  {
+    "id": "forgeham",
+    "ru": "Форгехам",
+    "realm": "metinna",
+    "tier": 3,
+    "stamp": "city_forgeham",
+    "lng": -0.65,
+    "lat": -2.5,
+    "desc": "Торговый город центральной Метинны."
+  },
+  {
+    "id": "amarillo",
+    "ru": "Амарилло",
+    "realm": "geso",
+    "tier": 2,
+    "stamp": "city_amarillo",
+    "lng": 1.95,
+    "lat": -3.15,
+    "desc": "Главный город неспокойной провинции Гесо."
+  },
+  {
+    "id": "sarda",
+    "ru": "Сарда",
+    "realm": "geso",
+    "tier": 3,
+    "stamp": "city_sarda",
+    "lng": 2.75,
+    "lat": -2.15,
+    "desc": "Укреплённый город у западных склонов Тир Тохаира."
+  },
+  {
+    "id": "druigh",
+    "ru": "Друиг",
+    "realm": "geso",
+    "tier": 3,
+    "stamp": "city_druigh",
+    "lng": 1.65,
+    "lat": -3.65,
+    "desc": "Город в южном Гесо."
+  },
+  {
+    "id": "glyswen",
+    "ru": "Глисвен",
+    "realm": "geso",
+    "tier": 4,
+    "stamp": "city_glyswen",
+    "lng": 3.3,
+    "lat": -3.3,
+    "desc": "Пограничное селение у перевалов к Корату."
+  },
+  {
+    "id": "claremont",
+    "ru": "Клармон",
+    "realm": "ebbing",
+    "tier": 2,
+    "stamp": "nilfgaard_arena",
+    "lng": -2.3,
+    "lat": -3.9,
+    "desc": "Город арен и наёмников в Эббинге."
+  },
+  {
+    "id": "fano",
+    "ru": "Фано",
+    "realm": "ebbing",
+    "tier": 3,
+    "stamp": "city_fano",
+    "lng": -1.75,
+    "lat": -3.65,
+    "desc": "Город оружейников в Эббинге."
+  },
+  {
+    "id": "tegamo",
+    "ru": "Тегамо",
+    "realm": "ebbing",
+    "tier": 3,
+    "stamp": "city_tegamo",
+    "lng": -1,
+    "lat": -3.35,
+    "desc": "Узел дорог между Метинной и Эббингом."
+  },
+  {
+    "id": "dun_dare",
+    "ru": "Дун-Дар",
+    "realm": "ebbing",
+    "tier": 3,
+    "stamp": "city_dun_dare",
+    "lng": -3.8,
+    "lat": -3.85,
+    "desc": "Западное селение Эббинга у Переплютских топей."
+  },
+  {
+    "id": "rocayne",
+    "ru": "Рокейн",
+    "realm": "maecht",
+    "tier": 2,
+    "stamp": "city_rocayne",
+    "lng": -0.05,
+    "lat": -4.25,
+    "desc": "Крупный город провинции Маэхт."
+  },
+  {
+    "id": "thurn",
+    "ru": "Турн",
+    "realm": "maecht",
+    "tier": 2,
+    "stamp": "city_thurn",
+    "lng": 2.75,
+    "lat": -4.85,
+    "desc": "Укреплённый центр восточного Маэхта у гор Тир Тохаир."
+  },
+  {
+    "id": "fen_aspra",
+    "ru": "Фен Аспра",
+    "realm": "maecht",
+    "tier": 3,
+    "stamp": "city_fen_aspra",
+    "lng": 3.05,
+    "lat": -4.25,
+    "desc": "Горнорудный городок у подножия Тир Тохаира."
+  },
+  {
+    "id": "salm",
+    "ru": "Сальм",
+    "realm": "salm",
+    "tier": 2,
+    "stamp": "city_salm",
+    "lng": -2.55,
+    "lat": -5.85,
+    "desc": "Провинциальный замок в горном кольце Сальма."
+  },
+  {
+    "id": "tonnerre",
+    "ru": "Тоннерр",
+    "realm": "salm",
+    "tier": 3,
+    "stamp": "city_tonnerre",
+    "lng": -3.35,
+    "lat": -6.5,
+    "desc": "Прибрежный порт у южного края Переплютских болот."
+  },
+  {
+    "id": "stygga",
+    "ru": "Замок Стигга",
+    "realm": "salm",
+    "tier": 2,
+    "stamp": "city_stygga",
+    "lng": -1.35,
+    "lat": -6.3,
+    "desc": "Мрачная горная твердыня Вильгефорца в хребтах Сальма у озера Тарн Мира."
+  },
+  {
+    "id": "nilfgaard",
+    "ru": "Нильфгаард (Город Золотых Башен)",
+    "realm": "nilfgaard",
+    "tier": 1,
+    "stamp": "metropolis_nilfgaard",
+    "lng": -1.85,
+    "lat": -10.9,
+    "desc": "Величественная столица Нильфгаардской империи в устье Альбы — средоточие власти, торговли и имперской мощи."
+  },
+  {
+    "id": "winneburg",
+    "ru": "Виннебург",
+    "realm": "nilfgaard",
+    "tier": 2,
+    "stamp": "nilfgaard_castle",
+    "lng": -0.85,
+    "lat": -11.45,
+    "desc": "Ближняя имперская цитадель к юго-востоку от столицы."
+  },
+  {
+    "id": "castell_graupian",
+    "ru": "Кастелл Граупиан",
+    "realm": "nilfgaard",
+    "tier": 2,
+    "stamp": "city_castell_graupian",
+    "lng": -2.1163,
+    "lat": -11.8669,
+    "desc": "Главная военно-морская база и верфь имперского флота."
+  },
+  {
+    "id": "baccala",
+    "ru": "Баккала",
+    "realm": "nilfgaard",
+    "tier": 3,
+    "stamp": "city_baccala",
+    "lng": -2.05,
+    "lat": -12.65,
+    "desc": "Южный торговый порт, ворота морского пути в Ханну и Офир."
+  },
+  {
+    "id": "loc_grim",
+    "ru": "Лок Грим",
+    "realm": "nilfgaard",
+    "tier": 2,
+    "stamp": "nilfgaard_river_burg",
+    "lng": -0.15,
+    "lat": -9.45,
+    "desc": "Старинный город на среднем течении Альбы."
+  },
+  {
+    "id": "darn_ruach",
+    "ru": "Дарн Руах",
+    "realm": "nilfgaard",
+    "tier": 3,
+    "stamp": "city_darn_ruach",
+    "lng": 0.35,
+    "lat": -10.05,
+    "desc": "Крупный имперский город на южном тракте."
+  },
+  {
+    "id": "tarnhann",
+    "ru": "Тарнханн",
+    "realm": "gemmera",
+    "tier": 2,
+    "stamp": "city_tarnhann",
+    "lng": -2.85,
+    "lat": -9.65,
+    "desc": "Главный город суровой провинции Геммера, родины усмирителей."
+  },
+  {
+    "id": "eiddon",
+    "ru": "Эйддон",
+    "realm": "etolia",
+    "tier": 2,
+    "stamp": "city_eiddon",
+    "lng": -1.15,
+    "lat": -8.35,
+    "desc": "Западный центр Этолии."
+  },
+  {
+    "id": "lidertal",
+    "ru": "Лидерталь",
+    "realm": "etolia",
+    "tier": 3,
+    "stamp": "nilfgaard_town",
+    "lng": -1.05,
+    "lat": -9.2,
+    "desc": "Речной город на подступах к ядру Нильфгаарда."
+  },
+  {
+    "id": "darn_dyffra",
+    "ru": "Дарн-Диффра",
+    "realm": "vicovaro",
+    "tier": 2,
+    "stamp": "city_darn_dyffra",
+    "lng": 3.3,
+    "lat": -7.8,
+    "desc": "Главный город Виковаро, прославленный медицинскими школами и академиями."
+  },
+  {
+    "id": "ymlac",
+    "ru": "Имлак",
+    "realm": "vicovaro",
+    "tier": 3,
+    "stamp": "city_ymlac",
+    "lng": 2.65,
+    "lat": -9.9,
+    "desc": "Город в долине притоков Альбы."
+  },
+  {
+    "id": "darn_rowan",
+    "ru": "Дарн Рован",
+    "realm": "rowan",
+    "tier": 3,
+    "stamp": "city_darn_rowan",
+    "lng": 4.75,
+    "lat": -12,
+    "desc": "Юго-восточный форпост провинции Рован у гор Тир Тохаир."
+  },
+  {
+    "id": "gorthur_gvaed",
+    "ru": "Гортюр Гваэд (Школа Змеи)",
+    "realm": "vicovaro",
+    "tier": 2,
+    "stamp": "witcher_school_desert",
+    "lng": 4.65,
+    "lat": -5.65,
+    "desc": "Древняя горная твердыня ведьмаков Школы Змеи в хребте Тир Тохаир."
+  },
+  {
+    "id": "elskerdeg",
+    "ru": "Перевал Эльскердег",
+    "realm": "zerrikania",
+    "tier": 2,
+    "stamp": "city_elskerdeg",
+    "lng": 6.55,
+    "lat": 3.05,
+    "desc": "Главные горные врата через Огненные горы из Северных земель к Пустошам и Зеррикании."
+  },
+  {
+    "id": "korath_ruins",
+    "ru": "Руины Сковородки",
+    "realm": "korath",
+    "tier": 3,
+    "stamp": "city_korath_ruins",
+    "lng": 8.6,
+    "lat": -6.2,
+    "desc": "Занесённые песками руины древних трактов в сердце Великой пустыни Корат.",
+    "scale": 1.26
+  },
+  {
+    "id": "manticore_keep",
+    "ru": "Твердыня Мантикоры",
+    "realm": "korath",
+    "tier": 2,
+    "stamp": "city_manticore_keep",
+    "lng": 11.15,
+    "lat": -3.55,
+    "desc": "Далёкая пустынная крепость ведьмаков Школы Мантикоры на рубеже Кората и Зеррикании.",
+    "scale": 1.24
+  },
+  {
+    "id": "zerrikania_gates",
+    "ru": "Врата Пустошей",
+    "realm": "zerrikania",
+    "tier": 3,
+    "stamp": "city_zerrikania_gates",
+    "lng": 8.85,
+    "lat": 2.85,
+    "desc": "Застава степных кланов на выходе из первобытных предгорных лесов."
+  },
+  {
+    "id": "kra_hanari",
+    "ru": "Кра-Ханари",
+    "realm": "zerrikania",
+    "tier": 2,
+    "stamp": "city_kra_hanari",
+    "lng": 10.65,
+    "lat": 0.35,
+    "desc": "Верхний караванный оазис Великого Каньона, славный алхимиками и дрессировщиками."
+  },
+  {
+    "id": "azzara",
+    "ru": "Аззара (Ставка Кланов)",
+    "realm": "zerrikania",
+    "tier": 1,
+    "stamp": "zerrikania_citadel",
+    "lng": 12.6,
+    "lat": -1.45,
+    "desc": "Главный город-оазис в тени 3-километрового Великого Каньона Зеррикании — оплот воительниц и кузнецов."
+  },
+  {
+    "id": "zerrikanterment_shrine",
+    "ru": "Святилище Зеррикантермента",
+    "realm": "zerrikania",
+    "tier": 1,
+    "stamp": "city_zerrikanterment_shrine",
+    "lng": 14.35,
+    "lat": -3.95,
+    "desc": "Древний храм Золотого Дракона в глубоких скальных террасах Великого Каньона."
+  },
+  {
+    "id": "fire_citadel",
+    "ru": "Огненная Цитадель",
+    "realm": "zerrikania",
+    "tier": 2,
+    "stamp": "city_fire_citadel",
+    "lng": 14.2,
+    "lat": 1.35,
+    "desc": "Степная крепость у восточных отрогов Огненных гор, стерегущая пути в Хакланд."
+  },
+  {
+    "id": "haak_outpost",
+    "ru": "Степной стан Хакланда",
+    "realm": "haakland",
+    "tier": 3,
+    "stamp": "haakland_camp",
+    "lng": 12.1,
+    "lat": 10.4,
+    "desc": "Кочевое стойбище всадников на суровых северо-восточных нагорьях."
+  },
+  {
+    "id": "kurgan_crow",
+    "ru": "Курганы Вороньего Хана",
+    "realm": "haakland",
+    "tier": 2,
+    "stamp": "city_kurgan_crow",
+    "lng": 11.4,
+    "lat": 13.65,
+    "desc": "Древние царские курганы и костяные святилища кочевых владык северного Хакланда."
+  },
+  {
+    "id": "white_manes_camp",
+    "ru": "Ставка Белых Грив",
+    "realm": "haakland",
+    "tier": 3,
+    "stamp": "city_white_manes_camp",
+    "lng": 14.85,
+    "lat": 12.45,
+    "desc": "Укреплённое зимнее кочевье великого племени Белых Грив у Озера Степных Ветров."
+  },
+  {
+    "id": "steppe_shrine",
+    "ru": "Каменные Бабы Хакланда",
+    "realm": "haakland",
+    "tier": 3,
+    "stamp": "city_steppe_shrine",
+    "lng": 13.1,
+    "lat": 9.15,
+    "desc": "Вековые каменные идолы на перепутье ветров у Сухой Балки, почитаемые всеми ордами степи."
+  },
+  {
+    "id": "hannu_port",
+    "ru": "Гавань Ханну",
+    "realm": "ofir",
+    "tier": 2,
+    "stamp": "ofir_port_bazaar",
+    "lng": -4.82,
+    "lat": -15.33,
+    "desc": "Перевалочный остров-порт в Южном море на великом пути пряностей между Нильфгаардом и Офиром."
+  },
+  {
+    "id": "ofir_capital",
+    "ru": "Столица Офира (Город Магов)",
+    "realm": "ofir",
+    "tier": 1,
+    "stamp": "oasis_ofir",
+    "lng": -1.45,
+    "lat": -16.25,
+    "desc": "Жемчужина Офира — богатейший портовый анклав магов, философов и купцов, затмевающий Город Золотых Башен."
+  },
+  {
+    "id": "spice_harbor",
+    "ru": "Гавань Пряностей",
+    "realm": "ofir",
+    "tier": 2,
+    "stamp": "city_spice_harbor",
+    "lng": -7.1,
+    "lat": -16.85,
+    "desc": "Западный торговый порт Офира, откуда уходят корабли шелков и специй в Новиград и Цидарис."
+  },
+  {
+    "id": "silk_haven",
+    "ru": "Порт Шёлковых Парусов",
+    "realm": "ofir",
+    "tier": 2,
+    "stamp": "city_silk_haven",
+    "lng": 4.1,
+    "lat": -16.5,
+    "desc": "Цветущий приморский город у Шёлковых чащ Офира."
+  },
+  {
+    "id": "mirror_city",
+    "ru": "Град Зеркального Озера",
+    "realm": "ofir",
+    "tier": 2,
+    "stamp": "city_mirror_city",
+    "lng": -4.75,
+    "lat": -18.18,
+    "desc": "Резиденция офирских учёных и астрономов на берегу чистейшего озера."
+  },
+  {
+    "id": "sand_riders_fort",
+    "ru": "Крепость Всадников Песков",
+    "realm": "ofir",
+    "tier": 2,
+    "stamp": "city_sand_riders_fort",
+    "lng": 9.65,
+    "lat": -17.3,
+    "desc": "Восточная цитадель степной конницы Офира на тракте к перешейку."
+  },
+  {
+    "id": "righteous_temple",
+    "ru": "Обитель Праведного",
+    "realm": "ofir",
+    "tier": 2,
+    "stamp": "ofir_temple_marble",
+    "lng": 3.05,
+    "lat": -18.96,
+    "desc": "Великое беломраморное святилище у Лазурного озера на подступах к неприступным горам Офира."
+  },
+  {
+    "id": "east_strait_port",
+    "ru": "Врата Перешейка",
+    "realm": "ofir",
+    "tier": 3,
+    "stamp": "city_east_strait_port",
+    "lng": 13.85,
+    "lat": -16.35,
+    "desc": "Восточная гавань Офира у узкого перешейка к землям Кората."
+  },
+  {
+    "id": "fleet_nilf_north",
+    "ru": "Имперская эскадра блокады",
+    "realm": "nilfgaard",
+    "tier": 3,
+    "stamp": "ship_nilfgaard_galleon",
+    "lng": -6.05,
+    "lat": 4.95,
+    "desc": "Боевые галеоны Нильфгаарда, стерегущие устье Яруги и морские подступы к Цинтре.",
+    "naval": true
+  },
+  {
+    "id": "fleet_skellige_raid",
+    "ru": "Драккары ан Крайт",
+    "realm": "skellige",
+    "tier": 3,
+    "stamp": "ship_skellige_longship",
+    "lng": -6.95,
+    "lat": 4.15,
+    "desc": "Быстроходные ладьи островитян Скеллиге в рейде у Великого моря.",
+    "naval": true
+  },
+  {
+    "id": "fleet_novigrad_cogs",
+    "ru": "Вольный караван коггов",
+    "realm": "novigrad",
+    "tier": 3,
+    "stamp": "ship_northern_cog",
+    "lng": -7.45,
+    "lat": 10.35,
+    "desc": "Купеческие когги Новиграда и Ковира на северном торговом пути.",
+    "naval": true
+  },
+  {
+    "id": "sedna_leviathan",
+    "ru": "Бездна Седны",
+    "realm": "skellige",
+    "tier": 2,
+    "stamp": "sea_monster_kraken",
+    "lng": -6.35,
+    "lat": 2.35,
+    "desc": "Проклятый водоворот и логово морского змея между Скеллиге и Цинтрой, где бесследно пропадают корабли.",
+    "naval": true
+  },
+  {
+    "id": "fleet_spice_south",
+    "ru": "Пряная флотилия Альбы",
+    "realm": "nilfgaard",
+    "tier": 3,
+    "stamp": "ship_nilfgaard_galleon",
+    "lng": -3.45,
+    "lat": -13.75,
+    "desc": "Охраняемый имперский конвой на Великом пути пряностей между Баккалой, Ханну и Офиром.",
+    "naval": true
+  },
+  {
+    "id": "fleet_ofir_traders",
+    "ru": "Каравеллы Шёлкового моря",
+    "realm": "ofir",
+    "tier": 3,
+    "stamp": "ship_northern_cog",
+    "lng": 1.15,
+    "lat": -15.05,
+    "desc": "Купеческие суда Офира и северных факторий в Южном море.",
+    "naval": true
+  }
+]

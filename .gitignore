@@ -1,0 +1,9 @@
+# Сборка выпуска и кэш
+dist/
+node_modules/
+.claude/
+graphify-out/
+*.zip
+*.log
+.DS_Store
+Thumbs.db

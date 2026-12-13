@@ -1,0 +1,1213 @@
+[
+  {
+    "id": "metropolis_north",
+    "label": "Вольный мегаполис (Новиград)",
+    "group": "arch",
+    "file": "metropolis_north.webp",
+    "size": 288
+  },
+  {
+    "id": "metropolis_nilfgaard",
+    "label": "Имперская столица (Нильфгаард)",
+    "group": "arch",
+    "file": "metropolis_nilfgaard.webp",
+    "size": 288
+  },
+  {
+    "id": "vizima_lake_palace",
+    "label": "Озёрный дворец (Вызима)",
+    "group": "arch",
+    "file": "vizima_lake_palace.webp",
+    "size": 288
+  },
+  {
+    "id": "tretogor_redania",
+    "label": "Кирпичная столица (Третогор)",
+    "group": "arch",
+    "file": "tretogor_redania.webp",
+    "size": 288
+  },
+  {
+    "id": "capital_castle",
+    "label": "Королевский замок Севера",
+    "group": "arch",
+    "file": "capital_castle.webp",
+    "size": 288
+  },
+  {
+    "id": "cintra_citadel",
+    "label": "Белокаменная цитадель (Цинтра)",
+    "group": "arch",
+    "file": "cintra_citadel.webp",
+    "size": 288
+  },
+  {
+    "id": "kovir_venice",
+    "label": "Дворцы каналов Ковира (Лан Эксетер)",
+    "group": "arch",
+    "file": "kovir_venice.webp",
+    "size": 288
+  },
+  {
+    "id": "oxenfurt_academy",
+    "label": "Университетский город (Оксенфурт)",
+    "group": "arch",
+    "file": "oxenfurt_academy.webp",
+    "size": 288
+  },
+  {
+    "id": "toussaint_palace",
+    "label": "Дворец Туссента (Боклер)",
+    "group": "arch",
+    "file": "toussaint_palace.webp",
+    "size": 288
+  },
+  {
+    "id": "witcher_keep",
+    "label": "Северная школа ведьмаков (Каэр Морхен)",
+    "group": "arch",
+    "file": "witcher_keep.webp",
+    "size": 288
+  },
+  {
+    "id": "witcher_school_desert",
+    "label": "Южная школа ведьмаков (Змея / Мантикора)",
+    "group": "arch",
+    "file": "witcher_school_desert.webp",
+    "size": 288
+  },
+  {
+    "id": "dwarven_hold",
+    "label": "Подгорная цитадель (Махакам)",
+    "group": "arch",
+    "file": "dwarven_hold.webp",
+    "size": 288
+  },
+  {
+    "id": "skellige_hold",
+    "label": "Крепость Скеллиге (Каэр Трольде)",
+    "group": "arch",
+    "file": "skellige_hold.webp",
+    "size": 288
+  },
+  {
+    "id": "skellige_village",
+    "label": "Селение Скеллиге с рунным камнем",
+    "group": "arch",
+    "file": "skellige_village.webp",
+    "size": 288
+  },
+  {
+    "id": "brokilon_tree",
+    "label": "Великое древо дриад (Брокилон)",
+    "group": "arch",
+    "file": "brokilon_tree.webp",
+    "size": 288
+  },
+  {
+    "id": "swamp_shrine",
+    "label": "Ведьмовское капище (Лысая гора / топи)",
+    "group": "arch",
+    "file": "swamp_shrine.webp",
+    "size": 288
+  },
+  {
+    "id": "elven_ruins",
+    "label": "Эльфийский дворец / руины",
+    "group": "arch",
+    "file": "elven_ruins.webp",
+    "size": 288
+  },
+  {
+    "id": "mage_tower",
+    "label": "Башня чародеев (Танедд / Бан Ард)",
+    "group": "arch",
+    "file": "mage_tower.webp",
+    "size": 288
+  },
+  {
+    "id": "town_fortified",
+    "label": "Стеновой город Севера",
+    "group": "arch",
+    "file": "town_fortified.webp",
+    "size": 288
+  },
+  {
+    "id": "northern_burg",
+    "label": "Торговый град / ратуша (Марибор / Ринд)",
+    "group": "arch",
+    "file": "northern_burg.webp",
+    "size": 288
+  },
+  {
+    "id": "nilfgaard_town",
+    "label": "Южный имперский город (Нильфгаард)",
+    "group": "arch",
+    "file": "nilfgaard_town.webp",
+    "size": 288
+  },
+  {
+    "id": "nilfgaard_castle",
+    "label": "Имперская цитадель (Нильфгаард / Геммера)",
+    "group": "arch",
+    "file": "nilfgaard_castle.webp",
+    "size": 288
+  },
+  {
+    "id": "nilfgaard_arena",
+    "label": "Античная арена и град (Клармон / Виковаро)",
+    "group": "arch",
+    "file": "nilfgaard_arena.webp",
+    "size": 288
+  },
+  {
+    "id": "nilfgaard_villa",
+    "label": "Южное поместье / вилла (Туссент / Этолия)",
+    "group": "arch",
+    "file": "nilfgaard_villa.webp",
+    "size": 288
+  },
+  {
+    "id": "nilfgaard_river_burg",
+    "label": "Речной имперский город с мостом (Альба)",
+    "group": "arch",
+    "file": "nilfgaard_river_burg.webp",
+    "size": 288
+  },
+  {
+    "id": "velen_barony",
+    "label": "Деревянный детинец (Вроницы / Велен)",
+    "group": "arch",
+    "file": "velen_barony.webp",
+    "size": 288
+  },
+  {
+    "id": "fort_border",
+    "label": "Пограничная каменная застава",
+    "group": "arch",
+    "file": "fort_border.webp",
+    "size": 288
+  },
+  {
+    "id": "village_hamlet",
+    "label": "Северная деревня / посад",
+    "group": "arch",
+    "file": "village_hamlet.webp",
+    "size": 288
+  },
+  {
+    "id": "port_harbor",
+    "label": "Северный порт / гавань",
+    "group": "arch",
+    "file": "port_harbor.webp",
+    "size": 288
+  },
+  {
+    "id": "ofir_port_bazaar",
+    "label": "Южная гавань-базар (Офир / Ханну)",
+    "group": "arch",
+    "file": "ofir_port_bazaar.webp",
+    "size": 288
+  },
+  {
+    "id": "zerrikania_citadel",
+    "label": "Каньонная цитадель Зеррикании (Аззара)",
+    "group": "arch",
+    "file": "zerrikania_citadel.webp",
+    "size": 288
+  },
+  {
+    "id": "oasis_ofir",
+    "label": "Морской дворец-оазис Офира",
+    "group": "arch",
+    "file": "oasis_ofir.webp",
+    "size": 288
+  },
+  {
+    "id": "ofir_temple_marble",
+    "label": "Мраморное святилище Юга и Востока",
+    "group": "arch",
+    "file": "ofir_temple_marble.webp",
+    "size": 288
+  },
+  {
+    "id": "camp_military",
+    "label": "Военный лагерь / штаб армии",
+    "group": "arch",
+    "file": "camp_military.webp",
+    "size": 288
+  },
+  {
+    "id": "camp_bandit",
+    "label": "Лесной лагерь (разбойники / скоя'таэли)",
+    "group": "arch",
+    "file": "camp_bandit.webp",
+    "size": 288
+  },
+  {
+    "id": "camp_caravan",
+    "label": "Обозный стан / купеческая стоянка",
+    "group": "arch",
+    "file": "camp_caravan.webp",
+    "size": 288
+  },
+  {
+    "id": "haakland_camp",
+    "label": "Кочевой стан / степной лагерь (Хакланд)",
+    "group": "arch",
+    "file": "haakland_camp.webp",
+    "size": 288
+  },
+  {
+    "id": "ruins_battle",
+    "label": "Руины / поле битвы",
+    "group": "arch",
+    "file": "ruins_battle.webp",
+    "size": 288
+  },
+  {
+    "id": "temple_shrine",
+    "label": "Храм / аббатство (Мелитэле)",
+    "group": "arch",
+    "file": "temple_shrine.webp",
+    "size": 288
+  },
+  {
+    "id": "ship_nilfgaard_galleon",
+    "label": "Боевой галеон Империи (Нильфгаард)",
+    "group": "arch",
+    "file": "ship_nilfgaard_galleon.webp",
+    "size": 288
+  },
+  {
+    "id": "ship_skellige_longship",
+    "label": "Боевой драккар кланов (Скеллиге)",
+    "group": "arch",
+    "file": "ship_skellige_longship.webp",
+    "size": 288
+  },
+  {
+    "id": "ship_northern_cog",
+    "label": "Торговый когг / каравелла Севера",
+    "group": "arch",
+    "file": "ship_northern_cog.webp",
+    "size": 288
+  },
+  {
+    "id": "sea_monster_kraken",
+    "label": "Змей Бездны Седны / морское чудище",
+    "group": "arch",
+    "file": "sea_monster_kraken.webp",
+    "size": 288
+  },
+  {
+    "id": "med_inn",
+    "label": "Корчма / постоялый двор",
+    "group": "medallion",
+    "file": "med_inn.webp",
+    "size": 288
+  },
+  {
+    "id": "med_pier",
+    "label": "Пристань / переправа",
+    "group": "medallion",
+    "file": "med_pier.webp",
+    "size": 288
+  },
+  {
+    "id": "med_camp",
+    "label": "Лагерь / стоянка",
+    "group": "medallion",
+    "file": "med_camp.webp",
+    "size": 288
+  },
+  {
+    "id": "med_lair",
+    "label": "Логово чудовища",
+    "group": "medallion",
+    "file": "med_lair.webp",
+    "size": 288
+  },
+  {
+    "id": "med_contract",
+    "label": "Доска заказов",
+    "group": "medallion",
+    "file": "med_contract.webp",
+    "size": 288
+  },
+  {
+    "id": "med_ruin",
+    "label": "Руины / тайник",
+    "group": "medallion",
+    "file": "med_ruin.webp",
+    "size": 288
+  },
+  {
+    "id": "med_watch",
+    "label": "Сторожевой пост",
+    "group": "medallion",
+    "file": "med_watch.webp",
+    "size": 288
+  },
+  {
+    "id": "med_portal",
+    "label": "Место силы / портал",
+    "group": "medallion",
+    "file": "med_portal.webp",
+    "size": 288
+  },
+  {
+    "id": "med_estate",
+    "label": "Усадьба / хутор",
+    "group": "medallion",
+    "file": "med_estate.webp",
+    "size": 288
+  },
+  {
+    "id": "med_battle",
+    "label": "Поле битвы",
+    "group": "medallion",
+    "file": "med_battle.webp",
+    "size": 288
+  },
+  {
+    "id": "city_hengfors",
+    "label": "Хенгфорс",
+    "group": "arch",
+    "file": "city_hengfors.webp",
+    "size": 288
+  },
+  {
+    "id": "city_vengerberg",
+    "label": "Венгерберг",
+    "group": "arch",
+    "file": "city_vengerberg.webp",
+    "size": 288
+  },
+  {
+    "id": "city_rivia",
+    "label": "Ривия",
+    "group": "arch",
+    "file": "city_rivia.webp",
+    "size": 288
+  },
+  {
+    "id": "city_lyria",
+    "label": "Лирия",
+    "group": "arch",
+    "file": "city_lyria.webp",
+    "size": 288
+  },
+  {
+    "id": "city_metinna",
+    "label": "Метинна",
+    "group": "arch",
+    "file": "city_metinna.webp",
+    "size": 288
+  },
+  {
+    "id": "city_zerrikanterment_shrine",
+    "label": "Святилище Зеррикантермента",
+    "group": "arch",
+    "file": "city_zerrikanterment_shrine.webp",
+    "size": 288
+  },
+  {
+    "id": "city_stygga",
+    "label": "Замок Стигга",
+    "group": "arch",
+    "file": "city_stygga.webp",
+    "size": 288
+  },
+  {
+    "id": "city_haern_caduch",
+    "label": "Хэрн Кадух (Школа Медведя)",
+    "group": "arch",
+    "file": "city_haern_caduch.webp",
+    "size": 288
+  },
+  {
+    "id": "city_kaer_seren",
+    "label": "Каэр Серен",
+    "group": "arch",
+    "file": "city_kaer_seren.webp",
+    "size": 288
+  },
+  {
+    "id": "city_ban_ard",
+    "label": "Бан Ард",
+    "group": "arch",
+    "file": "city_ban_ard.webp",
+    "size": 288
+  },
+  {
+    "id": "city_shaerrawedd",
+    "label": "Шаэрраведд",
+    "group": "arch",
+    "file": "city_shaerrawedd.webp",
+    "size": 288
+  },
+  {
+    "id": "city_loc_muinne",
+    "label": "Лок Муинне",
+    "group": "arch",
+    "file": "city_loc_muinne.webp",
+    "size": 288
+  },
+  {
+    "id": "city_blaviken",
+    "label": "Блавикен",
+    "group": "arch",
+    "file": "city_blaviken.webp",
+    "size": 288
+  },
+  {
+    "id": "city_drakenborg",
+    "label": "Дракенборг",
+    "group": "arch",
+    "file": "city_drakenborg.webp",
+    "size": 288
+  },
+  {
+    "id": "city_rinde",
+    "label": "Ринд",
+    "group": "arch",
+    "file": "city_rinde.webp",
+    "size": 288
+  },
+  {
+    "id": "city_flotsam",
+    "label": "Флотзам",
+    "group": "arch",
+    "file": "city_flotsam.webp",
+    "size": 288
+  },
+  {
+    "id": "city_gors_velen",
+    "label": "Горс Велен",
+    "group": "arch",
+    "file": "city_gors_velen.webp",
+    "size": 288
+  },
+  {
+    "id": "city_aldersberg",
+    "label": "Альдерсберг",
+    "group": "arch",
+    "file": "city_aldersberg.webp",
+    "size": 288
+  },
+  {
+    "id": "city_vergen",
+    "label": "Верген",
+    "group": "arch",
+    "file": "city_vergen.webp",
+    "size": 288
+  },
+  {
+    "id": "city_cidaris",
+    "label": "Цидарис",
+    "group": "arch",
+    "file": "city_cidaris.webp",
+    "size": 288
+  },
+  {
+    "id": "city_kerack",
+    "label": "Керак",
+    "group": "arch",
+    "file": "city_kerack.webp",
+    "size": 288
+  },
+  {
+    "id": "city_brugge",
+    "label": "Бругге",
+    "group": "arch",
+    "file": "city_brugge.webp",
+    "size": 288
+  },
+  {
+    "id": "city_belhaven",
+    "label": "Бельхавен",
+    "group": "arch",
+    "file": "city_belhaven.webp",
+    "size": 288
+  },
+  {
+    "id": "city_assengard",
+    "label": "Ассенгард",
+    "group": "arch",
+    "file": "city_assengard.webp",
+    "size": 288
+  },
+  {
+    "id": "city_amarillo",
+    "label": "Амарилло",
+    "group": "arch",
+    "file": "city_amarillo.webp",
+    "size": 288
+  },
+  {
+    "id": "city_rocayne",
+    "label": "Рокейн",
+    "group": "arch",
+    "file": "city_rocayne.webp",
+    "size": 288
+  },
+  {
+    "id": "city_thurn",
+    "label": "Турн",
+    "group": "arch",
+    "file": "city_thurn.webp",
+    "size": 288
+  },
+  {
+    "id": "city_salm",
+    "label": "Сальм",
+    "group": "arch",
+    "file": "city_salm.webp",
+    "size": 288
+  },
+  {
+    "id": "city_castell_graupian",
+    "label": "Кастелл Граупиан",
+    "group": "arch",
+    "file": "city_castell_graupian.webp",
+    "size": 288
+  },
+  {
+    "id": "city_tarnhann",
+    "label": "Тарнханн",
+    "group": "arch",
+    "file": "city_tarnhann.webp",
+    "size": 288
+  },
+  {
+    "id": "city_eiddon",
+    "label": "Эйддон",
+    "group": "arch",
+    "file": "city_eiddon.webp",
+    "size": 288
+  },
+  {
+    "id": "city_darn_dyffra",
+    "label": "Дарн-Диффра",
+    "group": "arch",
+    "file": "city_darn_dyffra.webp",
+    "size": 288
+  },
+  {
+    "id": "city_elskerdeg",
+    "label": "Перевал Эльскердег",
+    "group": "arch",
+    "file": "city_elskerdeg.webp",
+    "size": 288
+  },
+  {
+    "id": "city_manticore_keep",
+    "label": "Твердыня Мантикоры",
+    "group": "arch",
+    "file": "city_manticore_keep.webp",
+    "size": 288
+  },
+  {
+    "id": "city_kra_hanari",
+    "label": "Кра-Ханари",
+    "group": "arch",
+    "file": "city_kra_hanari.webp",
+    "size": 288
+  },
+  {
+    "id": "city_fire_citadel",
+    "label": "Огненная Цитадель",
+    "group": "arch",
+    "file": "city_fire_citadel.webp",
+    "size": 288
+  },
+  {
+    "id": "city_kurgan_crow",
+    "label": "Курганы Вороньего Хана",
+    "group": "arch",
+    "file": "city_kurgan_crow.webp",
+    "size": 288
+  },
+  {
+    "id": "city_spice_harbor",
+    "label": "Гавань Пряностей",
+    "group": "arch",
+    "file": "city_spice_harbor.webp",
+    "size": 288
+  },
+  {
+    "id": "city_silk_haven",
+    "label": "Порт Шёлковых Парусов",
+    "group": "arch",
+    "file": "city_silk_haven.webp",
+    "size": 288
+  },
+  {
+    "id": "city_mirror_city",
+    "label": "Град Зеркального Озера",
+    "group": "arch",
+    "file": "city_mirror_city.webp",
+    "size": 288
+  },
+  {
+    "id": "city_sand_riders_fort",
+    "label": "Крепость Всадников Песков",
+    "group": "arch",
+    "file": "city_sand_riders_fort.webp",
+    "size": 288
+  },
+  {
+    "id": "city_east_strait_port",
+    "label": "Врата Перешейка",
+    "group": "arch",
+    "file": "city_east_strait_port.webp",
+    "size": 288
+  },
+  {
+    "id": "city_narok",
+    "label": "Нарок",
+    "group": "arch",
+    "file": "city_narok.webp",
+    "size": 288
+  },
+  {
+    "id": "city_talgar",
+    "label": "Тальгар",
+    "group": "arch",
+    "file": "city_talgar.webp",
+    "size": 288
+  },
+  {
+    "id": "city_velhad",
+    "label": "Вельхад",
+    "group": "arch",
+    "file": "city_velhad.webp",
+    "size": 288
+  },
+  {
+    "id": "city_inis_porhoet",
+    "label": "Инис Порхоэт",
+    "group": "arch",
+    "file": "city_inis_porhoet.webp",
+    "size": 288
+  },
+  {
+    "id": "city_creyden",
+    "label": "Крейден",
+    "group": "arch",
+    "file": "city_creyden.webp",
+    "size": 288
+  },
+  {
+    "id": "city_malleore",
+    "label": "Маллеоре",
+    "group": "arch",
+    "file": "city_malleore.webp",
+    "size": 288
+  },
+  {
+    "id": "city_holopole",
+    "label": "Холополье",
+    "group": "arch",
+    "file": "city_holopole.webp",
+    "size": 288
+  },
+  {
+    "id": "city_yspaden",
+    "label": "Испаден",
+    "group": "arch",
+    "file": "city_yspaden.webp",
+    "size": 288
+  },
+  {
+    "id": "city_gelibol",
+    "label": "Гелибол",
+    "group": "arch",
+    "file": "city_gelibol.webp",
+    "size": 288
+  },
+  {
+    "id": "city_daevon",
+    "label": "Даэвон",
+    "group": "arch",
+    "file": "city_daevon.webp",
+    "size": 288
+  },
+  {
+    "id": "city_ban_glean",
+    "label": "Бан Глеан",
+    "group": "arch",
+    "file": "city_ban_glean.webp",
+    "size": 288
+  },
+  {
+    "id": "city_leyda",
+    "label": "Лейда",
+    "group": "arch",
+    "file": "city_leyda.webp",
+    "size": 288
+  },
+  {
+    "id": "city_est_haemlet",
+    "label": "Эст Хаэмлет",
+    "group": "arch",
+    "file": "city_est_haemlet.webp",
+    "size": 288
+  },
+  {
+    "id": "city_dinas_marv",
+    "label": "Динас Марв (Школа Кота)",
+    "group": "arch",
+    "file": "city_dinas_marv.webp",
+    "size": 288
+  },
+  {
+    "id": "city_roggeveen",
+    "label": "Роггевеен",
+    "group": "arch",
+    "file": "city_roggeveen.webp",
+    "size": 288
+  },
+  {
+    "id": "city_crinfrid",
+    "label": "Кринфрид",
+    "group": "arch",
+    "file": "city_crinfrid.webp",
+    "size": 288
+  },
+  {
+    "id": "city_murivel",
+    "label": "Муривель",
+    "group": "arch",
+    "file": "city_murivel.webp",
+    "size": 288
+  },
+  {
+    "id": "city_bialy_most",
+    "label": "Белый Мост",
+    "group": "arch",
+    "file": "city_bialy_most.webp",
+    "size": 288
+  },
+  {
+    "id": "city_piana",
+    "label": "Пьяна",
+    "group": "arch",
+    "file": "city_piana.webp",
+    "size": 288
+  },
+  {
+    "id": "city_varburg",
+    "label": "Варбург",
+    "group": "arch",
+    "file": "city_varburg.webp",
+    "size": 288
+  },
+  {
+    "id": "city_troy",
+    "label": "Трой",
+    "group": "arch",
+    "file": "city_troy.webp",
+    "size": 288
+  },
+  {
+    "id": "city_anchor",
+    "label": "Анкор",
+    "group": "arch",
+    "file": "city_anchor.webp",
+    "size": 288
+  },
+  {
+    "id": "city_dorian",
+    "label": "Дориан",
+    "group": "arch",
+    "file": "city_dorian.webp",
+    "size": 288
+  },
+  {
+    "id": "city_carreras",
+    "label": "Каррерас",
+    "group": "arch",
+    "file": "city_carreras.webp",
+    "size": 288
+  },
+  {
+    "id": "city_mayena",
+    "label": "Майена",
+    "group": "arch",
+    "file": "city_mayena.webp",
+    "size": 288
+  },
+  {
+    "id": "city_brenna",
+    "label": "Бренна",
+    "group": "arch",
+    "file": "city_brenna.webp",
+    "size": 288
+  },
+  {
+    "id": "city_cleves",
+    "label": "Клевес",
+    "group": "arch",
+    "file": "city_cleves.webp",
+    "size": 288
+  },
+  {
+    "id": "city_dorndal",
+    "label": "Дорндал",
+    "group": "arch",
+    "file": "city_dorndal.webp",
+    "size": 288
+  },
+  {
+    "id": "city_rosberg",
+    "label": "Росберг",
+    "group": "arch",
+    "file": "city_rosberg.webp",
+    "size": 288
+  },
+  {
+    "id": "city_guleta",
+    "label": "Гулета",
+    "group": "arch",
+    "file": "city_guleta.webp",
+    "size": 288
+  },
+  {
+    "id": "city_hagge",
+    "label": "Хагге",
+    "group": "arch",
+    "file": "city_hagge.webp",
+    "size": 288
+  },
+  {
+    "id": "city_eisenlaan",
+    "label": "Эйзенлаан",
+    "group": "arch",
+    "file": "city_eisenlaan.webp",
+    "size": 288
+  },
+  {
+    "id": "city_spalla",
+    "label": "Спалла",
+    "group": "arch",
+    "file": "city_spalla.webp",
+    "size": 288
+  },
+  {
+    "id": "city_scala",
+    "label": "Скала",
+    "group": "arch",
+    "file": "city_scala.webp",
+    "size": 288
+  },
+  {
+    "id": "city_yaruga_bridge",
+    "label": "Мост на Яруге (Дранг)",
+    "group": "arch",
+    "file": "city_yaruga_bridge.webp",
+    "size": 288
+  },
+  {
+    "id": "city_bremervoord",
+    "label": "Бремервоорд",
+    "group": "arch",
+    "file": "city_bremervoord.webp",
+    "size": 288
+  },
+  {
+    "id": "city_nastrog",
+    "label": "Настрог",
+    "group": "arch",
+    "file": "city_nastrog.webp",
+    "size": 288
+  },
+  {
+    "id": "city_rozrog",
+    "label": "Розрог",
+    "group": "arch",
+    "file": "city_rozrog.webp",
+    "size": 288
+  },
+  {
+    "id": "city_bodrog",
+    "label": "Бодрог",
+    "group": "arch",
+    "file": "city_bodrog.webp",
+    "size": 288
+  },
+  {
+    "id": "city_dillingen",
+    "label": "Диллинген",
+    "group": "arch",
+    "file": "city_dillingen.webp",
+    "size": 288
+  },
+  {
+    "id": "city_vidort",
+    "label": "Видорт",
+    "group": "arch",
+    "file": "city_vidort.webp",
+    "size": 288
+  },
+  {
+    "id": "city_armerya",
+    "label": "Армерия",
+    "group": "arch",
+    "file": "city_armerya.webp",
+    "size": 288
+  },
+  {
+    "id": "city_caed_dhu",
+    "label": "Каэд Ду (Ангрен)",
+    "group": "arch",
+    "file": "city_caed_dhu.webp",
+    "size": 288
+  },
+  {
+    "id": "city_ysgith",
+    "label": "Йсгит",
+    "group": "arch",
+    "file": "city_ysgith.webp",
+    "size": 288
+  },
+  {
+    "id": "city_kaer_muire",
+    "label": "Каэр Мюир",
+    "group": "arch",
+    "file": "city_kaer_muire.webp",
+    "size": 288
+  },
+  {
+    "id": "city_gedyneith",
+    "label": "Гединейт (Священный дуб)",
+    "group": "arch",
+    "file": "city_gedyneith.webp",
+    "size": 288
+  },
+  {
+    "id": "city_spikeroog",
+    "label": "Спикероог (Сворлаг)",
+    "group": "arch",
+    "file": "city_spikeroog.webp",
+    "size": 288
+  },
+  {
+    "id": "city_undvik",
+    "label": "Ундвик",
+    "group": "arch",
+    "file": "city_undvik.webp",
+    "size": 288
+  },
+  {
+    "id": "city_hindarsfjall",
+    "label": "Хиндарсфьялль (Ларвик)",
+    "group": "arch",
+    "file": "city_hindarsfjall.webp",
+    "size": 288
+  },
+  {
+    "id": "city_faroe",
+    "label": "Фареры (Харвикен)",
+    "group": "arch",
+    "file": "city_faroe.webp",
+    "size": 288
+  },
+  {
+    "id": "city_attre",
+    "label": "Аттре",
+    "group": "arch",
+    "file": "city_attre.webp",
+    "size": 288
+  },
+  {
+    "id": "city_tigg",
+    "label": "Тигг",
+    "group": "arch",
+    "file": "city_tigg.webp",
+    "size": 288
+  },
+  {
+    "id": "city_ortagor",
+    "label": "Ортагор",
+    "group": "arch",
+    "file": "city_ortagor.webp",
+    "size": 288
+  },
+  {
+    "id": "city_rhys_rhun",
+    "label": "Рис-Рун",
+    "group": "arch",
+    "file": "city_rhys_rhun.webp",
+    "size": 288
+  },
+  {
+    "id": "city_neureuth",
+    "label": "Нойройт",
+    "group": "arch",
+    "file": "city_neureuth.webp",
+    "size": 288
+  },
+  {
+    "id": "city_caravista",
+    "label": "Карависта",
+    "group": "arch",
+    "file": "city_caravista.webp",
+    "size": 288
+  },
+  {
+    "id": "city_corvo_bianco",
+    "label": "Корво Бьянко",
+    "group": "arch",
+    "file": "city_corvo_bianco.webp",
+    "size": 288
+  },
+  {
+    "id": "city_dun_tynne",
+    "label": "Дун Тинне",
+    "group": "arch",
+    "file": "city_dun_tynne.webp",
+    "size": 288
+  },
+  {
+    "id": "city_pomerol",
+    "label": "Помероль",
+    "group": "arch",
+    "file": "city_pomerol.webp",
+    "size": 288
+  },
+  {
+    "id": "city_tesham_mutna",
+    "label": "Тесхам Мутна",
+    "group": "arch",
+    "file": "city_tesham_mutna.webp",
+    "size": 288
+  },
+  {
+    "id": "city_caed_myrkvid",
+    "label": "Каэд Мырквид",
+    "group": "arch",
+    "file": "city_caed_myrkvid.webp",
+    "size": 288
+  },
+  {
+    "id": "city_forgeham",
+    "label": "Форгехам",
+    "group": "arch",
+    "file": "city_forgeham.webp",
+    "size": 288
+  },
+  {
+    "id": "city_sarda",
+    "label": "Сарда",
+    "group": "arch",
+    "file": "city_sarda.webp",
+    "size": 288
+  },
+  {
+    "id": "city_druigh",
+    "label": "Друиг",
+    "group": "arch",
+    "file": "city_druigh.webp",
+    "size": 288
+  },
+  {
+    "id": "city_glyswen",
+    "label": "Глисвен",
+    "group": "arch",
+    "file": "city_glyswen.webp",
+    "size": 288
+  },
+  {
+    "id": "city_fano",
+    "label": "Фано",
+    "group": "arch",
+    "file": "city_fano.webp",
+    "size": 288
+  },
+  {
+    "id": "city_tegamo",
+    "label": "Тегамо",
+    "group": "arch",
+    "file": "city_tegamo.webp",
+    "size": 288
+  },
+  {
+    "id": "city_dun_dare",
+    "label": "Дун-Дар",
+    "group": "arch",
+    "file": "city_dun_dare.webp",
+    "size": 288
+  },
+  {
+    "id": "city_fen_aspra",
+    "label": "Фен Аспра",
+    "group": "arch",
+    "file": "city_fen_aspra.webp",
+    "size": 288
+  },
+  {
+    "id": "city_tonnerre",
+    "label": "Тоннерр",
+    "group": "arch",
+    "file": "city_tonnerre.webp",
+    "size": 288
+  },
+  {
+    "id": "city_baccala",
+    "label": "Баккала",
+    "group": "arch",
+    "file": "city_baccala.webp",
+    "size": 288
+  },
+  {
+    "id": "city_darn_ruach",
+    "label": "Дарн Руах",
+    "group": "arch",
+    "file": "city_darn_ruach.webp",
+    "size": 288
+  },
+  {
+    "id": "city_ymlac",
+    "label": "Имлак",
+    "group": "arch",
+    "file": "city_ymlac.webp",
+    "size": 288
+  },
+  {
+    "id": "city_darn_rowan",
+    "label": "Дарн Рован",
+    "group": "arch",
+    "file": "city_darn_rowan.webp",
+    "size": 288
+  },
+  {
+    "id": "city_korath_ruins",
+    "label": "Руины Сковородки",
+    "group": "arch",
+    "file": "city_korath_ruins.webp",
+    "size": 288
+  },
+  {
+    "id": "city_zerrikania_gates",
+    "label": "Врата Пустошей",
+    "group": "arch",
+    "file": "city_zerrikania_gates.webp",
+    "size": 288
+  },
+  {
+    "id": "city_white_manes_camp",
+    "label": "Ставка Белых Грив",
+    "group": "arch",
+    "file": "city_white_manes_camp.webp",
+    "size": 288
+  },
+  {
+    "id": "city_steppe_shrine",
+    "label": "Каменные Бабы Хакланда",
+    "group": "arch",
+    "file": "city_steppe_shrine.webp",
+    "size": 288
+  }
+]
