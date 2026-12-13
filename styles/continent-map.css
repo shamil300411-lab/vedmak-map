@@ -32,20 +32,62 @@
 }
 
 :root {
-  --vm-bg: #121418;
-  --vm-panel: #1a1c21;
-  --vm-panel-2: #22252b;
-  --vm-line: #393c44;
-  --vm-line-soft: #292c33;
-  --vm-ink: #e4dfd3;
-  --vm-silver: #f2ede2;
-  --vm-dim: #9d978a;
-  --vm-gold: #cfb074;
+  --vm-bg: #17181b;
+  --vm-panel: #1f2024;
+  --vm-panel-2: #25262b;
+  --vm-well: #0c0d0f;
+  --vm-field: #0a0b0c;
+  --vm-field-edge: #040405;
+  --vm-edge: #060708;
+  --vm-line: #3a3c42;
+  --vm-line-soft: #2a2c31;
+  --vm-ink: #e2ddd0;
+  --vm-silver: #f1ece0;
+  --vm-dim: #a8a296;
+  --vm-gold: #c9a352;
+  --vm-gold-lite: #f0d68f;
   --vm-blood: #b8432c;
-  --vm-blood-lite: #e2917b;
+  --vm-blood-lite: #e0937f;
   --vm-green: #7f9a6c;
-  --vm-font-head: "Witcher SC", var(--vd-font-head, "Vedmak Display", Georgia, serif);
-  --vm-font-body: var(--vd-font-body, "Vedmak Sans", "Witcher Serif", system-ui, sans-serif);
+  --vm-sb-thumb: #686357;
+  --vm-sb-track: #0e1013;
+  --vm-font-head: var(--vd-font-head, "Vedmak Display", "Witcher SC", Georgia, serif);
+  --vm-font-body: var(--vd-font-body, "Vedmak Sans", "IBM Plex Sans", "Witcher Serif", system-ui, sans-serif);
+  /* Фактуры «Гравюры» (ambientCG CC0, сведены с тонами интерфейса vedmak) */
+  --vm-t-leather: url("../assets/textures/leather.webp");
+  --vm-t-plate: url("../assets/textures/ui/steel-plate.webp");
+  --vm-grain: url("../assets/textures/ui/grain.png");
+  --vm-s-window: url("../assets/textures/ui/window.webp");
+  --vm-s-plate: url("../assets/textures/ui/plate.webp");
+  --vm-s-btn: url("../assets/textures/ui/btn-steel.webp");
+  --vm-s-go: url("../assets/textures/ui/go-red.webp");
+  /* Выпуклое / утопленное / отливка металла */
+  --vm-lift: inset 0 1px 0 rgba(255, 240, 215, .1), inset 0 -1px 0 rgba(0, 0, 0, .55), 0 2px 3px rgba(0, 0, 0, .55), 0 14px 24px -14px rgba(0, 0, 0, .95);
+  --vm-lift-sm: inset 0 1px 0 rgba(255, 245, 225, .13), inset 0 -1px 0 rgba(0, 0, 0, .42), 0 3px 8px -3px rgba(0, 0, 0, .85);
+  --vm-sink: inset 0 2px 6px rgba(0, 0, 0, .82), inset 0 0 0 1px rgba(0, 0, 0, .4), 0 1px 0 rgba(255, 240, 215, .07);
+  --vm-sink-sm: inset 0 1px 3px rgba(0, 0, 0, .9), 0 1px 0 rgba(255, 240, 215, .07);
+  --vm-engrave: 0 1px 0 rgba(0, 0, 0, .95), 0 -1px 0 rgba(255, 245, 225, .06);
+  --vm-metal: linear-gradient(180deg, #fffdf8 0%, #f2ece0 48%, #c9c0b0 62%, #f7f1e3 100%);
+  --vm-metal-brass: linear-gradient(180deg, #fff4cb 0%, #f0d588 48%, #c29944 64%, #f8e2a4 100%);
+  --vm-gloss: linear-gradient(180deg, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0) 46%, rgba(0, 0, 0, .32));
+  --vm-coin: radial-gradient(circle at 35% 30%, #f8e8b4 0, #c9a352 40%, #6d5020 85%);
+}
+
+/* Поддержка клиентской настройки «Облегчённая графика» системы vedmak (body.vd-lite) */
+body.vd-lite,
+body.vd-lite #vedmak-continent-curtain,
+body.vd-lite #vedmak-map-handle {
+  --vm-t-leather: linear-gradient(transparent, transparent);
+  --vm-t-plate: linear-gradient(transparent, transparent);
+  --vm-grain: linear-gradient(transparent, transparent);
+  --vm-s-window: linear-gradient(transparent, transparent);
+  --vm-s-plate: linear-gradient(transparent, transparent);
+  --vm-s-btn: linear-gradient(transparent, transparent);
+  --vm-s-go: linear-gradient(transparent, transparent);
+  --vm-lift: inset 0 1px 0 rgba(255, 240, 215, .1), inset 0 -1px 0 rgba(0, 0, 0, .55), 0 2px 3px rgba(0, 0, 0, .55);
+}
+body.vd-lite #vedmak-continent-curtain :is(.vm-brand-title, .vm-ins-title h3, .vm-card-head h3, .vm-modal-head h3, .vm-stat-box b, .vm-settlement-cell b) {
+  filter: none !important;
 }
 
 /* ─── Верхний кожаный язычок шторки строго по центру экрана (в одном стиле с #vedmak-nexus и #vedmak-calendar-clock) ─── */
@@ -62,17 +104,17 @@
   padding: 2px 14px 4px 8px;
   border: 0;
   border-radius: 0 0 12px 12px;
-  background: radial-gradient(120% 90% at 45% 0%, rgba(255, 225, 190, 0.12), transparent 62%),
-    url("../assets/textures/leather.webp") center / 160px,
-    #2b2420;
+  background: radial-gradient(120% 90% at 45% 0%, rgba(255, 225, 190, 0.14), transparent 62%),
+    var(--vm-t-leather) center / 170px,
+    #2a231e;
   background-blend-mode: normal, overlay, normal;
   color: var(--vm-silver);
   cursor: pointer;
   box-shadow:
     inset 0 -2px 3px rgba(0, 0, 0, 0.58),
     inset 0 1px 0 rgba(255, 230, 200, 0.08),
-    0 0 0 1px #070605,
-    0 6px 16px rgba(0, 0, 0, 0.68);
+    0 0 0 1px var(--vm-edge),
+    0 8px 20px rgba(0, 0, 0, 0.72);
   transition: filter 0.16s ease, box-shadow 0.16s ease, opacity 0.18s ease;
   user-select: none;
 }
@@ -80,38 +122,49 @@
   content: "";
   position: absolute;
   inset: 0 3px 3px;
-  border: 1px dashed rgba(214, 190, 150, 0.32);
+  border: 1px dashed rgba(214, 190, 150, 0.28);
   border-top: 0;
   border-radius: 0 0 9px 9px;
   pointer-events: none;
 }
 #vedmak-map-handle:hover {
-  filter: brightness(1.1);
+  filter: brightness(1.08);
   box-shadow:
     inset 0 -2px 3px rgba(0, 0, 0, 0.55),
-    inset 0 -1px 0 rgba(207, 176, 116, 0.45),
-    0 0 0 1px #070605,
-    0 8px 20px rgba(0, 0, 0, 0.78);
+    inset 0 -1px 0 rgba(201, 163, 82, 0.48),
+    0 0 0 1px var(--vm-edge),
+    0 10px 24px rgba(0, 0, 0, 0.82);
 }
 #vedmak-map-handle .vm-handle-medal {
   position: relative;
   flex: none;
-  width: 26px;
-  height: 26px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: radial-gradient(circle at 38% 30%, #32353d, #14161a 74%);
-  box-shadow: 0 0 0 1.5px #0a0a0b, 0 0 0 2.5px #bdb6a6, 0 0 0 3.8px #0a0a0b, 0 2px 5px rgba(0, 0, 0, 0.72);
+  background: conic-gradient(from 210deg, #f3eee2, #6f6a60 12%, #d8d1c2 25%, #47443d 38%, #e9e3d5 52%, #6a655c 66%, #cdc6b6 80%, #514d45 90%, #f3eee2);
+  box-shadow: 0 0 0 1px var(--vm-edge), 0 3px 7px rgba(0, 0, 0, 0.78);
+}
+#vedmak-map-handle .vm-handle-medal::before {
+  content: "";
+  position: absolute;
+  inset: 2.5px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #3a3c42, #121316 75%);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.92), inset 0 0 0 1px #050506;
 }
 #vedmak-map-handle .vm-handle-medal i {
-  color: #e7c982;
-  font-size: 13px;
+  position: relative;
+  z-index: 1;
+  color: #e6c48a;
+  font-size: 12px;
+  filter: drop-shadow(0 1px 0 #000);
   transition: transform 0.28s ease, color 0.16s ease;
 }
 #vedmak-map-handle:hover .vm-handle-medal i {
   transform: rotate(22deg);
-  color: #fff0c2;
+  color: #f8e5b2;
 }
 #vedmak-map-handle .vm-handle-txt {
   display: grid;
@@ -123,25 +176,25 @@
   font: 600 8.5px/1.1 var(--vm-font-body);
   letter-spacing: 0.18em;
   text-transform: uppercase;
-  color: #a8987d;
+  color: #b5a68c;
 }
 #vedmak-map-handle .vm-handle-txt b {
-  font: 400 15px/1.05 var(--vm-font-head);
-  letter-spacing: 0.06em;
-  color: var(--vm-silver);
-  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.85);
-}
-#vedmak-map-handle:hover .vm-handle-txt b {
-  color: #fff;
+  font: 400 16px/1.05 var(--vm-font-head);
+  letter-spacing: 0.05em;
+  background: var(--vm-metal);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.95));
 }
 #vedmak-map-handle .vm-kbd {
   font: 600 10px/1 var(--vm-font-body);
   padding: 3px 6px;
-  border-radius: 3px;
-  background: #131110;
-  border: 1px solid rgba(214, 190, 150, 0.28);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.85);
-  color: #c9b492;
+  border-radius: 2px;
+  background: var(--vm-field);
+  border: 1px solid var(--vm-field-edge);
+  box-shadow: var(--vm-sink-sm);
+  color: #cbb894;
   letter-spacing: 0;
 }
 body.vm-map-open #vedmak-map-handle {
@@ -151,7 +204,9 @@ body.vm-map-open #vedmak-map-handle {
 
 /* ─── Полноэкранная шторка Континента ─── */
 #vedmak-continent-curtain {
-  --vm-sidebar-w: 288px;
+  --vm-sidebar-w: 298px;
+  --vm-ruler-w: 346px;
+  --vm-inspector-w: 378px;
   --vm-left-offset: calc(var(--vm-sidebar-w) + 24px);
   position: fixed;
   inset: 0;
@@ -188,7 +243,7 @@ body.vm-map-open #vedmak-map-handle {
   color: #fff;
 }
 
-/* ─── Сворачиваемая левая боковая панель картографа («Гравюра»: компактная по содержимому, без пустого подвала, мгновенный GPU-сдвиг) ─── */
+/* ─── Сворачиваемая левая боковая панель картографа («Гравюра»: запечённая кожа/сталь, компактная по содержимому, мгновенный GPU-сдвиг) ─── */
 .vm-sidebar {
   position: absolute;
   top: 12px;
@@ -200,15 +255,18 @@ body.vm-map-open #vedmak-map-handle {
   z-index: 20;
   display: flex;
   flex-direction: column;
-  border-radius: 8px;
-  background:
-    radial-gradient(120% 70% at 50% 0%, rgba(255, 240, 210, 0.04), transparent 55%),
-    linear-gradient(180deg, rgba(26, 28, 34, 0.97) 0%, rgba(16, 18, 22, 0.98) 100%);
-  border: 1px solid #4c4840;
+  border-radius: 3px;
+  background-color: var(--vm-bg);
+  background-image:
+    radial-gradient(130% 90% at 50% 0%, rgba(255, 240, 215, 0.045), transparent 52%, rgba(0, 0, 0, 0.36)),
+    var(--vm-s-window);
+  background-size: 100% 100%, 512px 512px;
+  border: 1px solid var(--vm-edge);
   box-shadow:
-    0 16px 40px rgba(0, 0, 0, 0.86),
-    0 0 0 1px #060607,
-    inset 0 1px 0 rgba(255, 240, 215, 0.1);
+    0 22px 52px rgba(0, 0, 0, 0.92),
+    0 0 0 1px #040405,
+    inset 0 0 0 1px rgba(241, 236, 224, 0.07),
+    inset 0 1px 0 rgba(255, 242, 216, 0.12);
   overflow: hidden;
   transform: translate3d(0, 0, 0);
   opacity: 1;
@@ -230,15 +288,20 @@ body.vm-map-open #vedmak-map-handle {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 5px;
-  border-radius: 7px;
-  background:
-    radial-gradient(120% 90% at 35% 0%, rgba(255, 225, 190, 0.1), transparent 60%),
-    url("../assets/textures/leather.webp") center / 160px,
-    #241f1c;
-  background-blend-mode: normal, overlay, normal;
-  border: 1px solid #554c3f;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.82), 0 0 0 1px #070605, inset 0 1px 0 rgba(255, 240, 215, 0.1);
+  padding: 5px 6px;
+  border-radius: 3px;
+  background-color: #2a231e;
+  background-image:
+    radial-gradient(120% 90% at 30% 0%, rgba(255, 232, 200, 0.14), transparent 60%),
+    linear-gradient(90deg, transparent 52%, rgba(0, 0, 0, 0.38)),
+    var(--vm-t-leather);
+  background-size: auto, auto, 180px;
+  background-blend-mode: normal, normal, overlay;
+  border: 1px solid var(--vm-edge);
+  box-shadow:
+    0 12px 28px rgba(0, 0, 0, 0.88),
+    0 0 0 1px #040405,
+    inset 0 1px 0 rgba(255, 240, 215, 0.12);
   transform: translate3d(-12px, 0, 0);
   opacity: 0;
   pointer-events: none;
@@ -257,22 +320,32 @@ body.vm-map-open #vedmak-map-handle {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 10px 10px 10px 12px;
-  background:
-    radial-gradient(120% 90% at 35% 0%, rgba(255, 225, 190, 0.12), transparent 60%),
-    url("../assets/textures/leather.webp") center / 170px,
-    #2b2420;
-  background-blend-mode: normal, overlay, normal;
-  border-bottom: 1px solid #090807;
-  box-shadow: inset 0 -1px 0 rgba(207, 176, 116, 0.32), 0 4px 10px rgba(0, 0, 0, 0.4);
+  padding: 10px 10px 12px 12px;
+  background-color: #2a231e;
+  background-image:
+    radial-gradient(75% 170% at 12% 45%, rgba(255, 232, 200, 0.15), transparent 60%),
+    linear-gradient(90deg, transparent 48%, rgba(0, 0, 0, 0.42)),
+    var(--vm-t-leather);
+  background-size: auto, auto, 190px;
+  background-blend-mode: normal, normal, overlay;
   user-select: none;
 }
 .vm-sb-head::before {
   content: "";
   position: absolute;
-  inset: 3px;
-  border: 1px dashed rgba(214, 190, 150, 0.24);
-  border-radius: 5px;
+  inset: 4px 4px 7px;
+  border: 1px dashed rgba(214, 190, 150, 0.25);
+  border-radius: 2px;
+  pointer-events: none;
+}
+.vm-sb-head::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: linear-gradient(180deg, #070708, rgba(255, 240, 215, 0.09));
   pointer-events: none;
 }
 .vm-brand {
@@ -280,38 +353,59 @@ body.vm-map-open #vedmak-map-handle {
   z-index: 1;
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 10px;
   min-width: 0;
 }
 .vm-brand-icon {
-  color: #e7c982;
-  font-size: 15px;
-  width: 28px;
-  height: 28px;
+  position: relative;
+  isolation: isolate;
+  color: #e6c48a;
+  font-size: 14px;
+  width: 34px;
+  height: 34px;
   border-radius: 50%;
   display: grid;
   place-items: center;
   flex: none;
-  background: radial-gradient(circle at 38% 30%, #32353d, #14161a 74%);
-  box-shadow: 0 0 0 1.2px #0a0a0b, 0 0 0 2.2px #bdb6a6, 0 0 0 3.4px #0a0a0b, 0 2px 6px rgba(0, 0, 0, 0.72);
+  background: conic-gradient(from 210deg, #f3eee2, #6f6a60 12%, #d8d1c2 25%, #47443d 38%, #e9e3d5 52%, #6a655c 66%, #cdc6b6 80%, #514d45 90%, #f3eee2);
+  box-shadow: 0 0 0 1px var(--vm-edge), 0 4px 10px rgba(0, 0, 0, 0.78);
+}
+.vm-brand-icon::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #3a3c42, #121316 75%);
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.92), inset 0 0 0 1px #050506;
+  z-index: 0;
+}
+.vm-brand-icon::before {
+  position: relative;
+  z-index: 1;
+  filter: drop-shadow(0 1px 0 #000);
 }
 .vm-brand-text {
   min-width: 0;
 }
 .vm-brand-title {
-  font: 700 15.5px/1.1 var(--vm-font-head);
-  color: #f6efe0;
-  letter-spacing: 0.05em;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+  font: 400 18.5px/1.08 var(--vm-font-head);
+  letter-spacing: 0.04em;
+  background: var(--vm-metal);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.95));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .vm-brand-sub {
   margin-top: 2px;
-  font-size: 10px;
-  color: #d6bc88;
-  opacity: 0.92;
+  font: 600 9px/1.15 var(--vm-font-body);
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: #c7b99f;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.85);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -329,8 +423,6 @@ body.vm-map-open #vedmak-map-handle {
   flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: #545866 #14161b;
   padding: 9px 10px 10px;
   display: flex;
   flex-direction: column;
@@ -342,25 +434,33 @@ body.vm-map-open #vedmak-map-handle {
   flex-shrink: 0;
 }
 
-/* Поиск */
+/* Поиск — утопленный колодец «Гравюры» */
 .vm-search-wrap {
   position: relative;
   width: 100%;
 }
 .vm-search-wrap input {
   width: 100%;
-  height: 31px;
-  padding: 0 28px 0 10px;
-  background: #0c0e12;
+  height: 30px;
+  padding: 0 28px 0 9px;
+  background-color: var(--vm-field);
+  background-image: var(--vm-grain);
+  background-size: 160px 160px;
+  background-blend-mode: overlay;
   color: var(--vm-silver);
-  border: 1px solid var(--vm-line);
-  border-radius: 5px;
+  border: 1px solid var(--vm-field-edge);
+  border-radius: 2px;
+  box-shadow: var(--vm-sink-sm);
   font: 400 12.5px/1 var(--vm-font-body);
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+.vm-search-wrap input:hover {
+  border-color: #3a3c42;
 }
 .vm-search-wrap input:focus {
   outline: none;
-  border-color: var(--vm-gold);
-  box-shadow: 0 0 0 1px rgba(207, 176, 116, 0.25);
+  border-color: #6f6b62;
+  box-shadow: var(--vm-sink-sm), 0 0 0 1px rgba(241, 236, 224, 0.18);
 }
 .vm-search-wrap > i {
   position: absolute;
@@ -368,22 +468,23 @@ body.vm-map-open #vedmak-map-handle {
   top: 50%;
   transform: translateY(-50%);
   color: var(--vm-dim);
-  font-size: 11.5px;
+  font-size: 11px;
   pointer-events: none;
 }
 .vm-search-results {
   position: absolute;
-  top: 35px;
+  top: 34px;
   left: 0;
   right: 0;
   max-height: 278px;
   overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: #5a5448 #121419;
-  background: linear-gradient(180deg, #21232b 0%, #14161b 100%);
-  border: 1px solid #595040;
-  border-radius: 6px;
-  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.92), 0 0 0 1px #060607, inset 0 1px 0 rgba(255, 240, 215, 0.08);
+  background-color: #17181b;
+  background-image: linear-gradient(180deg, rgba(255, 245, 225, 0.05), transparent 45%, rgba(0, 0, 0, 0.28)), var(--vm-t-plate);
+  background-size: auto, 220px;
+  background-blend-mode: normal, overlay;
+  border: 1px solid var(--vm-edge);
+  border-radius: 3px;
+  box-shadow: inset 0 1px 0 rgba(255, 245, 225, 0.08), 0 0 0 1px #2a2b30, 0 0 0 2px #060708, 0 16px 36px rgba(0, 0, 0, 0.94);
   padding: 4px;
   z-index: 45;
   display: none;
@@ -396,81 +497,127 @@ body.vm-map-open #vedmak-map-handle {
   gap: 8px;
   width: 100%;
   height: auto !important;
-  min-height: 30px;
-  padding: 6px 9px;
-  border: 0;
-  border-left: 2px solid transparent;
-  border-radius: 4px;
+  min-height: 29px;
+  padding: 5px 8px;
+  border: 1px solid transparent;
+  border-radius: 2px;
   background: transparent;
   color: var(--vm-ink);
   text-align: left;
   cursor: pointer;
   font: 400 12.5px/1.25 var(--vm-font-body);
-  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  transition: background-color 0.1s ease, border-color 0.1s ease, color 0.1s ease;
 }
 .vm-search-item:hover {
-  background: linear-gradient(90deg, rgba(168, 58, 42, 0.34) 0%, rgba(207, 176, 116, 0.14) 100%);
-  border-left-color: var(--vm-gold);
-  color: #fff8e8;
+  background: #2a2c31;
+  border-color: rgba(201, 163, 82, 0.35);
+  color: #fff;
 }
 .vm-search-item small {
   color: #c2b497;
   font-size: 10px;
   padding: 1px 6px;
-  border-radius: 3px;
-  background: rgba(8, 10, 14, 0.55);
-  border: 1px solid rgba(207, 176, 116, 0.2);
+  border-radius: 2px;
+  background: var(--vm-field);
+  border: 1px solid var(--vm-field-edge);
+  box-shadow: var(--vm-sink-sm);
   white-space: nowrap;
 }
 
-/* Карточки секций внутри боковой панели */
+/* Пластины разделов внутри боковой панели — выпуклая воронёная сталь «Гравюры» */
 .vm-sb-card {
   display: flex;
   flex-direction: column;
   gap: 6px;
   padding: 8px;
-  border-radius: 6px;
-  background: rgba(9, 11, 15, 0.42);
-  border: 1px solid var(--vm-line-soft);
+  border-radius: 2px;
+  background-color: var(--vm-panel);
+  background-image:
+    linear-gradient(180deg, rgba(255, 245, 225, 0.06), rgba(255, 245, 225, 0) 36%, rgba(0, 0, 0, 0.24)),
+    var(--vm-s-plate);
+  background-size: 100% 100%, 512px 512px;
+  border: 1px solid var(--vm-edge);
+  box-shadow: var(--vm-lift-sm);
 }
 .vm-sb-card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid #050607;
+  box-shadow: 0 1px 0 rgba(255, 240, 215, 0.06);
   user-select: none;
 }
 .vm-sb-card-title {
-  font: 600 10px/1.1 var(--vm-font-body);
-  letter-spacing: 0.12em;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 400 11.5px/1.1 var(--vm-font-head);
+  letter-spacing: 0.09em;
   text-transform: uppercase;
-  color: var(--vm-gold);
+  white-space: nowrap;
+  color: #e5dfd0;
+  text-shadow: var(--vm-engrave);
+}
+.vm-sb-card-title::before {
+  content: "";
+  flex: none;
+  width: 5px;
+  height: 5px;
+  transform: rotate(45deg);
+  background: linear-gradient(135deg, #f2ece0, #77726a);
+  box-shadow: 0 0 0 1px #050607, 0 1px 2px rgba(0, 0, 0, 0.8);
 }
 
+/* Утопленный жёлоб сегментов («Чистая / 1272 / Кампания») */
 .vm-seg3 {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 4px;
-  padding: 2px;
-  border-radius: 5px;
-  background: rgba(0, 0, 0, 0.42);
-  border: 1px solid #2b2e37;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 2px;
+  background-color: var(--vm-well);
+  background-image: var(--vm-grain);
+  background-size: 160px 160px;
+  background-blend-mode: overlay;
+  border: 1px solid #040405;
+  box-shadow: var(--vm-sink-sm);
 }
 .vm-seg3 .vm-btn {
   padding: 0 4px;
-  height: 26px;
+  height: 25px;
   font-size: 11px;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  color: var(--vm-dim);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.9);
+}
+.vm-seg3 .vm-btn:hover {
+  background: rgba(255, 245, 225, 0.06);
+  border-color: transparent;
+  color: var(--vm-silver);
+  box-shadow: none;
+}
+.vm-seg3 .vm-btn.active {
+  background-color: #2a2c32;
+  background-image: linear-gradient(180deg, rgba(255, 245, 220, 0.11), rgba(0, 0, 0, 0.24)), var(--vm-s-btn);
+  background-size: 100% 100%, 256px 256px;
+  border-color: var(--vm-edge);
+  color: #f7f0df;
+  box-shadow: inset 0 1px 0 rgba(255, 245, 225, 0.16), inset 0 -2px 0 var(--vm-gold), 0 2px 5px rgba(0, 0, 0, 0.78);
 }
 
 .vm-sb-grid2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 5px;
+  gap: 4px;
 }
 .vm-sb-grid2 .vm-btn {
   justify-content: flex-start;
-  padding: 0 8px;
-  height: 28px;
+  padding: 0 7px;
+  height: 27px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -478,13 +625,59 @@ body.vm-map-open #vedmak-map-handle {
   width: 14px;
   text-align: center;
   flex: none;
-  color: var(--vm-dim);
+  color: #8f897d;
 }
-.vm-sb-grid2 .vm-btn.active i,
 .vm-sb-grid2 .vm-btn.gold i {
-  color: var(--vm-gold);
+  color: #d8bc78;
 }
 
+/* Переключатели слоёв карты: спокойная воронёная сталь (выкл — утоплен, вкл — приподнятая пластина с латунной гранью).
+   Киноварная эмаль остаётся только для активных инструментов рисования, главных действий и опасности. */
+.vm-sb-grid2 .vm-btn[data-toggle] {
+  background-color: #131518;
+  background-image: var(--vm-grain);
+  background-size: 160px 160px;
+  background-blend-mode: overlay;
+  border-color: #050607;
+  color: #8f8a7f;
+  box-shadow: var(--vm-sink-sm);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.9);
+}
+.vm-sb-grid2 .vm-btn[data-toggle] i {
+  color: #6b675e;
+}
+.vm-sb-grid2 .vm-btn[data-toggle]:hover {
+  background-color: #1c1e23;
+  color: #dad4c6;
+  border-color: #060708;
+}
+.vm-sb-grid2 .vm-btn[data-toggle].active {
+  background-color: #272930;
+  background-image:
+    linear-gradient(180deg, rgba(255, 245, 225, 0.11), rgba(0, 0, 0, 0.24)),
+    var(--vm-s-btn);
+  background-size: 100% 100%, 256px 256px;
+  background-blend-mode: normal;
+  border-color: var(--vm-edge);
+  color: var(--vm-silver);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 245, 225, 0.17),
+    inset 0 -2px 0 var(--vm-gold),
+    0 3px 7px -2px rgba(0, 0, 0, 0.85);
+}
+.vm-sb-grid2 .vm-btn[data-toggle].active i {
+  color: var(--vm-gold-lite);
+}
+.vm-sb-grid2 .vm-btn[data-toggle].active:hover {
+  background-color: #30323a;
+  color: #fff;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 245, 225, 0.22),
+    inset 0 -2px 0 var(--vm-gold-lite),
+    0 3px 8px -2px rgba(0, 0, 0, 0.9);
+}
+
+/* Стальная выпуклая кнопка «Гравюры» */
 .vm-btn {
   display: inline-flex;
   align-items: center;
@@ -494,46 +687,124 @@ body.vm-map-open #vedmak-map-handle {
   padding: 0 9px;
   margin: 0;
   width: auto;
-  border: 1px solid #30333c;
-  border-radius: 4px;
-  background: linear-gradient(180deg, #2a2d35 0%, #1d2026 100%);
+  border: 1px solid var(--vm-edge);
+  border-radius: 2px;
+  background-color: #25262b;
+  background-image:
+    linear-gradient(180deg, rgba(255, 245, 225, 0.09), rgba(0, 0, 0, 0.28)),
+    var(--vm-s-btn);
+  background-size: 100% 100%, 256px 256px;
   color: var(--vm-ink);
   font: 500 11.5px/1 var(--vm-font-body);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.85);
+  box-shadow: var(--vm-lift-sm);
   cursor: pointer;
   white-space: nowrap;
   user-select: none;
-  transition: background 0.14s, color 0.14s, border-color 0.14s, box-shadow 0.14s;
+  transition: background-color 0.12s ease, color 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
 }
 .vm-btn:hover {
-  background: linear-gradient(180deg, #363a44 0%, #252831 100%);
-  color: #fff;
-  border-color: #525665;
+  background-color: #2f3138;
+  color: var(--vm-silver);
+  border-color: var(--vm-edge);
+  box-shadow: inset 0 1px 0 rgba(255, 245, 225, 0.18), inset 0 -1px 0 rgba(0, 0, 0, 0.45), 0 4px 10px -3px rgba(0, 0, 0, 0.9);
+}
+.vm-btn:active {
+  box-shadow: var(--vm-sink-sm);
+  background-image: var(--vm-grain);
+  background-size: 160px 160px;
+  background-blend-mode: overlay;
+}
+.vm-sb-grid2 .vm-btn[data-toggle].active:active {
+  background-color: #272930;
+  background-image: var(--vm-grain);
+  background-size: 160px 160px;
+  background-blend-mode: overlay;
+  box-shadow: var(--vm-sink-sm), inset 0 -2px 0 var(--vm-gold);
+}
+.vm-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--vm-lift-sm), 0 0 0 1px rgba(240, 214, 143, 0.55);
 }
 .vm-btn:disabled {
   opacity: 0.42;
   cursor: default;
   pointer-events: none;
 }
+
+/* Киноварная эмаль — активные инструменты, сохранение, поход отряда */
 .vm-btn.active {
-  background: linear-gradient(180deg, #4b2a24 0%, #311a16 100%);
-  border-color: var(--vm-blood);
+  background-color: var(--vm-blood);
+  background-image: var(--vm-gloss), var(--vm-s-go);
+  background-size: 100% 100%, 256px 256px;
+  border-color: #2a0c06;
+  color: #fff4ec;
+  text-shadow: 0 -1px 0 rgba(60, 10, 0, 0.65);
+  box-shadow: inset 0 1px 0 rgba(255, 215, 195, 0.42), inset 0 -2px 0 rgba(0, 0, 0, 0.32), 0 5px 12px -4px rgba(0, 0, 0, 0.9);
+}
+.vm-btn.active i {
+  color: #ffe2d4;
+}
+.vm-btn.active:hover {
+  filter: brightness(1.09);
   color: #fff;
-  box-shadow: inset 0 1px 0 rgba(255, 210, 190, 0.18);
 }
+.vm-btn.active:active,
+.vm-btn.gold.active:active {
+  background-color: var(--vm-blood);
+  background-image: linear-gradient(180deg, rgba(0, 0, 0, 0.24), rgba(0, 0, 0, 0.1)), var(--vm-grain);
+  background-size: 100% 100%, 160px 160px;
+  background-blend-mode: normal, overlay;
+  box-shadow: var(--vm-sink-sm);
+}
+
+/* Кнопка с латунным ободом (ключевые второстепенные действия) */
 .vm-btn.gold {
-  border-color: rgba(207, 176, 116, 0.42);
+  border-color: #060708;
+  box-shadow:
+    inset 0 1px 0 rgba(240, 214, 143, 0.24),
+    inset 0 0 0 1px rgba(201, 163, 82, 0.28),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.5),
+    0 3px 8px -3px rgba(0, 0, 0, 0.85);
+  color: #f3ead4;
 }
-.vm-btn.gold.active, .vm-btn.gold:hover {
-  border-color: var(--vm-gold);
+.vm-btn.gold i {
+  color: #e0be74;
 }
+.vm-btn.gold:hover {
+  background-color: #31302e;
+  color: #fff8e6;
+  box-shadow:
+    inset 0 1px 0 rgba(248, 226, 162, 0.34),
+    inset 0 0 0 1px rgba(226, 188, 108, 0.48),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.5),
+    0 4px 10px -3px rgba(0, 0, 0, 0.9);
+}
+.vm-btn.gold.active {
+  background-color: var(--vm-blood);
+  background-image: var(--vm-gloss), var(--vm-s-go);
+  border-color: #2a0c06;
+  color: #fff6ef;
+  box-shadow: inset 0 1px 0 rgba(255, 215, 195, 0.45), inset 0 -2px 0 rgba(0, 0, 0, 0.32), 0 5px 12px -4px rgba(0, 0, 0, 0.9);
+}
+.vm-btn.gold.active i {
+  color: #ffe4d6;
+}
+
+/* Опасные действия — тёмная обожжённая киноварь */
 .vm-btn.danger {
-  background: linear-gradient(180deg, #4d221c 0%, #341612 100%);
-  border-color: #8c3323;
-  color: #f6d5cd;
+  background-color: #3d1b15;
+  background-image: linear-gradient(180deg, rgba(255, 200, 180, 0.08), rgba(0, 0, 0, 0.36)), var(--vm-grain);
+  background-size: 100% 100%, 160px 160px;
+  background-blend-mode: normal, overlay;
+  border-color: #1f0a07;
+  color: #f4ccc0;
+  box-shadow: inset 0 1px 0 rgba(255, 195, 175, 0.14), inset 0 0 0 1px rgba(184, 67, 44, 0.34), 0 3px 8px -3px rgba(0, 0, 0, 0.85);
 }
 .vm-btn.danger:hover {
-  background: linear-gradient(180deg, #682b22 0%, #461c16 100%);
+  background-color: #58231a;
   color: #fff;
+  box-shadow: inset 0 1px 0 rgba(255, 210, 190, 0.22), inset 0 0 0 1px rgba(214, 86, 58, 0.58), 0 4px 10px -3px rgba(0, 0, 0, 0.9);
 }
 .vm-btn.icon-only {
   width: 28px;
@@ -557,58 +828,71 @@ body.vm-map-open #vedmak-map-handle {
   gap: 6px;
   min-height: 28px;
   padding: 4px 8px;
-  border-radius: 4px;
-  background: rgba(12, 14, 18, 0.78);
-  border: 1px solid var(--vm-line-soft);
+  border-radius: 2px;
+  background-color: var(--vm-well);
+  background-image: var(--vm-grain);
+  background-size: 160px 160px;
+  background-blend-mode: overlay;
+  border: 1px solid #040405;
+  box-shadow: var(--vm-sink-sm);
   font-size: 11.5px;
   color: var(--vm-silver);
   cursor: pointer;
   text-align: center;
+  transition: border-color 0.12s ease, color 0.12s ease;
+}
+.vm-cal-pill:hover {
+  border-color: #4a453b;
+  color: #fff;
 }
 .vm-cal-pill i { color: var(--vm-gold); }
 
-/* Единый стиль выпадающих списков («Гравюра»: воронёная сталь, латунный шеврон, кастомное меню в Chromium/Electron) */
+/* Единый шаблон выпадающих списков («Гравюра», согласован с vedmak/styles/core/select.css):
+   закрытый — утопленный железный колодец со стрелкой; раскрытый — кованая плашка на --vm-t-plate */
 #vedmak-continent-curtain select {
+  --vm-sel-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23c9a352' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
   appearance: none;
   -webkit-appearance: none;
-  background-color: #13151b;
-  background-image:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='none' stroke='%23d8bc82' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round' d='M2.5 4.4L6 7.9l3.5-3.5'/%3E%3C/svg%3E"),
-    linear-gradient(180deg, #21242c 0%, #121419 100%);
-  background-repeat: no-repeat, no-repeat;
-  background-position: right 9px center, 0 0;
-  background-size: 12px 12px, 100% 100%;
-  color: var(--vm-silver);
-  border: 1px solid #4c4840;
-  border-radius: 5px;
-  padding: 5px 28px 5px 9px;
-  font: 500 12px/1.25 var(--vm-font-body);
-  box-shadow: inset 0 1px 0 rgba(255, 240, 215, 0.06), 0 1px 3px rgba(0, 0, 0, 0.45);
+  background-color: var(--vm-field);
+  background-image: var(--vm-sel-arrow);
+  background-repeat: no-repeat;
+  background-position: right 9px center;
+  background-size: 10px 6px;
+  color: var(--vm-ink);
+  border: 1px solid var(--vm-field-edge);
+  border-radius: 2px;
+  padding: 0 26px 0 9px;
+  height: 29px;
+  font: 400 12px/27px var(--vm-font-body);
+  box-shadow: var(--vm-sink-sm);
+  color-scheme: dark;
   cursor: pointer;
-  transition: border-color 0.14s ease, box-shadow 0.14s ease, background-color 0.14s ease;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease, color 0.12s ease;
 }
 #vedmak-continent-curtain select:hover {
-  border-color: #827354;
-  color: #fff9eb;
+  border-color: #3a3c42;
+  color: var(--vm-silver);
 }
+#vedmak-continent-curtain select:focus-visible,
 #vedmak-continent-curtain select:focus {
   outline: none;
-  border-color: var(--vm-gold);
-  box-shadow: 0 0 0 1px rgba(207, 176, 116, 0.38), inset 0 1px 2px rgba(0, 0, 0, 0.65);
+  border-color: #6f6b62;
+  box-shadow: var(--vm-sink-sm), 0 0 0 1px rgba(241, 236, 224, 0.18);
+  color: var(--vm-silver);
 }
 #vedmak-continent-curtain select option,
 #vedmak-continent-curtain select optgroup {
-  background: #171920;
-  color: #f1ece0;
+  background-color: #1c1d21;
+  color: var(--vm-ink);
   font-family: var(--vm-font-body);
 }
 #vedmak-continent-curtain select option:checked {
-  background: #42221c;
-  color: #f7ecd2;
+  background-color: #3d2a24;
+  color: var(--vm-silver);
 }
 
-/* Настоящий стилизованный выпадающий список в Chromium/Electron (Foundry v14!) — без серого системного меню ОС */
-@supports (appearance: base-select) {
+/* Стилизованное раскрытие списка в Chromium/Electron (Foundry v14) — ширина зафиксирована, чтобы выбор не дёргал раскладку */
+@supports (appearance: base-select) and selector(::picker(select)) {
   #vedmak-continent-curtain select,
   #vedmak-continent-curtain select::picker(select) {
     appearance: base-select;
@@ -616,83 +900,168 @@ body.vm-map-open #vedmak-map-handle {
   #vedmak-continent-curtain select {
     display: inline-flex;
     align-items: center;
-    background-image: linear-gradient(180deg, #21242c 0%, #121419 100%);
-    padding: 5px 9px;
-    /* base-select — гибкий блок: без запрета длинная подпись («— выбрать город —», маска тумана) ломалась на две строки */
+    background-image: none;
+    padding: 0 9px;
+    line-height: 1.25;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
     min-width: 0;
   }
   #vedmak-continent-curtain select::picker-icon {
-    color: #d8bc82;
+    color: var(--vm-gold);
     margin-inline-start: auto;
     padding-inline-start: 6px;
-    font-size: 10px;
-    transition: transform 0.16s ease, color 0.14s ease;
+    font-size: 9.5px;
+    transition: transform 0.14s ease, color 0.12s ease;
+  }
+  #vedmak-continent-curtain select:open {
+    border-color: #6f6b62;
+    box-shadow: var(--vm-sink-sm), 0 0 0 1px rgba(241, 236, 224, 0.18);
+    color: var(--vm-silver);
   }
   #vedmak-continent-curtain select:open::picker-icon {
     transform: rotate(180deg);
-    color: #f4d892;
+    color: var(--vm-gold-lite);
   }
   #vedmak-continent-curtain select::picker(select) {
-    margin-top: 4px;
+    margin-block: 3px;
     padding: 4px;
-    border-radius: 6px;
-    background:
-      radial-gradient(120% 80% at 50% 0%, rgba(255, 240, 210, 0.05), transparent 60%),
-      linear-gradient(180deg, #21232b 0%, #13151a 100%);
-    border: 1px solid #5c5242;
+    min-width: anchor-size(width);
+    max-height: min(22rem, 60vh);
+    overflow-y: auto;
+    border: 0;
+    border-radius: 3px;
+    background-color: #17181b;
+    background-image: linear-gradient(180deg, rgba(255, 245, 225, 0.05), transparent 45%, rgba(0, 0, 0, 0.25)), var(--vm-t-plate);
+    background-size: auto, 220px;
+    background-blend-mode: normal, overlay;
     box-shadow:
-      0 16px 38px rgba(0, 0, 0, 0.92),
-      0 0 0 1px #060607,
-      inset 0 1px 0 rgba(255, 240, 215, 0.09);
-    color: #ebe5d7;
-    max-height: 290px;
+      inset 0 1px 0 rgba(255, 245, 225, 0.08),
+      0 0 0 1px #2a2b30,
+      0 0 0 2px #060708,
+      0 14px 28px -8px rgba(0, 0, 0, 0.96);
+    color: var(--vm-ink);
     scrollbar-width: thin;
-    scrollbar-color: #5c5447 #13151a;
+    scrollbar-color: var(--vm-sb-thumb) var(--vm-sb-track);
   }
   #vedmak-continent-curtain select option {
-    padding: 6px 10px;
-    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 26px;
+    padding: 4px 9px;
+    border-radius: 2px;
     background: transparent;
-    color: #e6dfd0;
+    color: var(--vm-ink);
     font: 400 12px/1.3 var(--vm-font-body);
     white-space: normal;
-    gap: 7px;
-    transition: background 0.1s ease, color 0.1s ease;
+    cursor: pointer;
+    transition: background-color 0.1s ease, color 0.1s ease;
   }
-  #vedmak-continent-curtain select option:hover,
-  #vedmak-continent-curtain select option:focus {
-    background: rgba(207, 176, 116, 0.17);
-    color: #fff8e6;
+  #vedmak-continent-curtain select option:is(:hover, :focus-visible) {
+    background-color: #2a2c31;
+    color: #fff;
+    outline: none;
   }
   #vedmak-continent-curtain select option:checked {
-    background: linear-gradient(90deg, rgba(164, 58, 42, 0.44) 0%, rgba(207, 176, 116, 0.14) 100%);
-    color: #fff3d6;
-    font-weight: 600;
+    background-color: rgba(184, 67, 44, 0.34);
+    box-shadow: inset 0 0 0 1px rgba(184, 67, 44, 0.72);
+    color: #fff6ef;
+    font-weight: 500;
   }
   #vedmak-continent-curtain select option::checkmark {
-    color: #e6c374;
-    font-size: 11px;
+    color: var(--vm-gold-lite);
+    font-size: 10px;
   }
 }
 
-/* Селект атмосферы (жёстко переопределяет глобальный select Foundry VTT!) */
+/* Селект атмосферы (фиксированная 100% ширина под base-select — без сдвигов раскладки) */
 #vedmak-continent-curtain select.vm-atmo-select {
   width: 100%;
   max-width: 100%;
-  min-height: 30px;
-  height: 30px;
+  min-height: 29px;
+  height: 29px;
   margin: 0;
-  font: 500 11.5px/1.2 var(--vm-font-body);
+  font-size: 11.5px;
 }
 
-/* Раскрывающийся блок «Редактор ведущего» (<details>) */
+/* Галочки и ползунки «Гравюры» (в тон styles/core/base.css — убираем стандартный оранжевый Foundry) */
+#vedmak-continent-curtain input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 15px;
+  height: 15px;
+  flex: none;
+  margin: 0;
+  vertical-align: middle;
+  cursor: pointer;
+  border: 1px solid #3a3c42;
+  border-radius: 2px;
+  background: var(--vm-field) no-repeat center / 11px 11px;
+  box-shadow: var(--vm-sink-sm);
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+#vedmak-continent-curtain input[type="checkbox"]::before,
+#vedmak-continent-curtain input[type="checkbox"]::after {
+  content: none;
+  display: none;
+}
+#vedmak-continent-curtain input[type="checkbox"]:checked {
+  border-color: #5b5343;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 8.6l3.3 3.4L13 4.6' fill='none' stroke='%23c9a352' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+#vedmak-continent-curtain input[type="checkbox"]:hover {
+  border-color: #6f6b62;
+}
+#vedmak-continent-curtain input[type="checkbox"]:checked:hover {
+  border-color: var(--vm-gold);
+}
+#vedmak-continent-curtain input[type="checkbox"]:focus-visible {
+  outline: none;
+  border-color: var(--vm-gold);
+  box-shadow: var(--vm-sink-sm), 0 0 0 1px rgba(201, 163, 82, 0.35);
+}
+
+#vedmak-continent-curtain input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--vm-field);
+  border: 1px solid #040405;
+  box-shadow: var(--vm-sink-sm);
+  cursor: pointer;
+}
+#vedmak-continent-curtain input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--vm-coin);
+  border: 1px solid #060708;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+}
+#vedmak-continent-curtain input[type="range"]::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--vm-coin);
+  border: 1px solid #060708;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+}
+
+/* Раскрывающийся блок «Редактор ведущего» (<details>) — стальная пластина с тиснёной шапкой */
 .vm-sb-details {
-  border-radius: 6px;
-  background: rgba(18, 16, 17, 0.55);
-  border: 1px solid rgba(207, 176, 116, 0.28);
+  border-radius: 2px;
+  background-color: var(--vm-panel);
+  background-image:
+    linear-gradient(180deg, rgba(255, 245, 225, 0.05), rgba(255, 245, 225, 0) 36%, rgba(0, 0, 0, 0.24)),
+    var(--vm-s-plate);
+  background-size: 100% 100%, 512px 512px;
+  border: 1px solid var(--vm-edge);
+  box-shadow: var(--vm-lift-sm);
   overflow: hidden;
 }
 .vm-sb-summary {
@@ -704,29 +1073,40 @@ body.vm-map-open #vedmak-map-handle {
   padding: 7px 9px;
   cursor: pointer;
   user-select: none;
-  font: 600 10.5px/1 var(--vm-font-body);
-  letter-spacing: 0.12em;
+  font: 400 12.5px/1.1 var(--vm-font-head);
+  letter-spacing: 0.14em;
   text-transform: uppercase;
+  color: #e6d6b0;
+  text-shadow: var(--vm-engrave);
+  background-color: #27211d;
+  background-image: linear-gradient(90deg, rgba(201, 163, 82, 0.09), transparent 72%), var(--vm-t-leather);
+  background-size: auto, 180px;
+  background-blend-mode: normal, overlay;
+}
+.vm-sb-summary i:first-child {
   color: var(--vm-gold);
-  background: rgba(207, 176, 116, 0.07);
+  margin-right: 4px;
 }
 .vm-sb-summary::-webkit-details-marker { display: none; }
 .vm-sb-summary:hover {
-  background: rgba(207, 176, 116, 0.13);
+  color: #fff6dc;
+  filter: brightness(1.08);
 }
 .vm-sb-chev {
   font-size: 10px;
+  color: var(--vm-gold);
   transition: transform 0.18s ease;
 }
 .vm-sb-details:not([open]) .vm-sb-chev {
   transform: rotate(-90deg);
 }
 .vm-sb-details-body {
-  padding: 7px 8px 8px;
+  padding: 8px;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  border-top: 1px solid rgba(207, 176, 116, 0.16);
+  border-top: 1px solid var(--vm-edge);
+  box-shadow: inset 0 1px 0 rgba(255, 240, 215, 0.06);
 }
 
 /* ─── Область карты ─── */
@@ -773,7 +1153,7 @@ body.vm-map-open #vedmak-map-handle {
   box-shadow: inset 0 0 105px rgba(28, 16, 8, 0.54);
 }
 
-/* Строка активного режима (подсказка внизу по центру — прошитая кожа и кованая латунь) */
+/* Строка активного режима (подсказка внизу по центру — прошитая кожа и кованая сталь «Гравюры») */
 .vm-mode-banner {
   position: absolute;
   bottom: 14px;
@@ -782,25 +1162,30 @@ body.vm-map-open #vedmak-map-handle {
   z-index: 22;
   display: none;
   align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  max-width: calc(100vw - 24px);
   gap: 10px;
   padding: 8px 14px;
-  border-radius: 7px;
-  background:
-    radial-gradient(120% 90% at 40% 0%, rgba(255, 225, 190, 0.1), transparent 62%),
-    url("../assets/textures/leather.webp") center / 170px,
-    #241f1c;
-  background-blend-mode: normal, overlay, normal;
-  border: 1px solid #6b5b43;
+  border-radius: 3px;
+  background-color: #2a231e;
+  background-image:
+    radial-gradient(120% 90% at 40% 0%, rgba(255, 230, 196, 0.14), transparent 62%),
+    linear-gradient(90deg, transparent 52%, rgba(0, 0, 0, 0.4)),
+    var(--vm-t-leather);
+  background-size: auto, auto, 180px;
+  background-blend-mode: normal, normal, overlay;
+  border: 1px solid var(--vm-edge);
   color: var(--vm-silver);
   font-size: 12.5px;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.86), 0 0 0 1px #060607, inset 0 1px 0 rgba(255, 240, 215, 0.12);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.9), 0 0 0 1px #040405, inset 0 1px 0 rgba(255, 240, 215, 0.12);
 }
 .vm-mode-banner::before {
   content: "";
   position: absolute;
   inset: 3px;
-  border: 1px dashed rgba(214, 190, 150, 0.22);
-  border-radius: 5px;
+  border: 1px dashed rgba(214, 190, 150, 0.24);
+  border-radius: 2px;
   pointer-events: none;
 }
 .vm-mode-banner > * { position: relative; z-index: 1; }
@@ -814,80 +1199,128 @@ body.vm-map-open #vedmak-map-handle {
   z-index: 16;
   display: flex;
   align-items: stretch;
-  gap: 8px;
+  flex-wrap: wrap;
+  max-width: calc(100vw - var(--vm-left-offset) - 24px);
+  gap: 6px;
   pointer-events: none;
   transition: left 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.vm-stage:has(.vm-ruler-card.show) .vm-bottom-hud {
+  left: calc(var(--vm-left-offset) + var(--vm-ruler-w) + 12px);
+  max-width: calc(100vw - var(--vm-left-offset) - var(--vm-ruler-w) - 36px);
 }
 .vm-status-hud {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   padding: 5px 10px;
-  border-radius: 5px;
-  background: rgba(14, 16, 21, 0.84);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 2px;
+  background-color: #191b1f;
+  background-image:
+    linear-gradient(180deg, rgba(255, 245, 225, 0.06), rgba(0, 0, 0, 0.3)),
+    var(--vm-s-plate);
+  background-size: 100% 100%, 512px 512px;
+  border: 1px solid var(--vm-edge);
+  box-shadow: var(--vm-lift-sm), 0 0 0 1px rgba(4, 4, 5, 0.85);
   color: var(--vm-dim);
   font-size: 11px;
 }
 .vm-status-hud b { color: var(--vm-silver); font-weight: 500; }
 
-/* ─── Панель линейки и маршрута («Гравюра»: прошитая кожаная шапка + кованые счётчики) ─── */
+/* ─── Панель линейки и маршрута («Гравюра»: закреплённая прошитая кожаная шапка + кованые счётчики) ─── */
 .vm-ruler-card {
   position: absolute;
   top: 12px;
   left: var(--vm-left-offset);
   z-index: 18;
-  width: 326px;
+  width: var(--vm-ruler-w);
+  max-height: calc(100vh - 24px);
   display: none;
   flex-direction: column;
-  gap: 8px;
-  padding: 11px 12px 12px;
-  border-radius: 8px;
-  background:
-    radial-gradient(120% 80% at 50% 0%, rgba(255, 240, 210, 0.05), transparent 55%),
-    linear-gradient(180deg, rgba(25, 27, 33, 0.98), rgba(15, 17, 21, 0.99));
-  border: 1px solid #524b3f;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.88), 0 0 0 1px #060607, inset 0 1px 0 rgba(255, 240, 215, 0.09);
+  padding: 0;
+  border-radius: 3px;
+  background-color: var(--vm-bg);
+  background-image:
+    radial-gradient(130% 90% at 50% 0%, rgba(255, 240, 215, 0.045), transparent 52%, rgba(0, 0, 0, 0.38)),
+    var(--vm-s-window);
+  background-size: 100% 100%, 512px 512px;
+  border: 1px solid var(--vm-edge);
+  box-shadow:
+    0 22px 52px rgba(0, 0, 0, 0.92),
+    0 0 0 1px #040405,
+    inset 0 0 0 1px rgba(241, 236, 224, 0.07),
+    inset 0 1px 0 rgba(255, 242, 216, 0.12);
   overflow: hidden;
   transition: left 0.16s cubic-bezier(0.22, 1, 0.36, 1), top 0.16s ease;
 }
 #vedmak-continent-curtain.vm-sidebar-collapsed .vm-ruler-card {
   top: 56px;
+  max-height: calc(100vh - 68px);
 }
 .vm-ruler-card.show { display: flex; }
+.vm-ruler-body {
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px 11px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.vm-ruler-body > * {
+  flex-shrink: 0;
+}
 .vm-card-head {
   position: relative;
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  margin: -11px -12px 2px;
-  padding: 10px 11px 10px 13px;
-  background:
-    radial-gradient(120% 90% at 35% 0%, rgba(255, 225, 190, 0.12), transparent 60%),
-    url("../assets/textures/leather.webp") center / 170px,
-    #2b2420;
-  background-blend-mode: normal, overlay, normal;
-  border-bottom: 1px solid #090807;
-  box-shadow: inset 0 -1px 0 rgba(207, 176, 116, 0.32), 0 4px 10px rgba(0, 0, 0, 0.42);
+  margin: 0;
+  padding: 10px 11px 12px 13px;
+  background-color: #2a231e;
+  background-image:
+    radial-gradient(75% 170% at 12% 45%, rgba(255, 232, 200, 0.15), transparent 60%),
+    linear-gradient(90deg, transparent 48%, rgba(0, 0, 0, 0.42)),
+    var(--vm-t-leather);
+  background-size: auto, auto, 190px;
+  background-blend-mode: normal, normal, overlay;
 }
 .vm-card-head::before {
   content: "";
   position: absolute;
-  inset: 3px;
-  border: 1px dashed rgba(214, 190, 150, 0.24);
-  border-radius: 5px;
+  inset: 4px 4px 7px;
+  border: 1px dashed rgba(214, 190, 150, 0.25);
+  border-radius: 2px;
+  pointer-events: none;
+}
+.vm-card-head::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: linear-gradient(180deg, #070708, rgba(255, 240, 215, 0.09));
   pointer-events: none;
 }
 .vm-card-head > * { position: relative; z-index: 1; }
 .vm-card-head h3 {
   margin: 0;
-  font: 400 16.5px/1.1 var(--vm-font-head);
-  color: #f6efe0;
-  letter-spacing: 0.05em;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+  font: 400 18px/1.1 var(--vm-font-head);
+  letter-spacing: 0.04em;
+  background: var(--vm-metal);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.95));
 }
-.vm-card-head h3 i { color: #e5c376; margin-right: 4px; }
+.vm-card-head h3 i {
+  color: #e5c376;
+  -webkit-text-fill-color: #e5c376;
+  margin-right: 5px;
+}
 .vm-ruler-stats {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -895,27 +1328,40 @@ body.vm-map-open #vedmak-map-handle {
 }
 .vm-stat-box {
   padding: 6px 8px;
-  border-radius: 4px;
-  background: rgba(0, 0, 0, 0.42);
-  border: 1px solid var(--vm-line-soft);
+  border-radius: 2px;
+  background-color: var(--vm-well);
+  background-image: var(--vm-grain);
+  background-size: 160px 160px;
+  background-blend-mode: overlay;
+  border: 1px solid #040405;
+  box-shadow: var(--vm-sink-sm);
 }
 .vm-stat-box small {
   display: block;
-  font-size: 10px;
+  font-size: 9.5px;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
   color: var(--vm-dim);
 }
 .vm-stat-box b {
-  font: 400 17px/1.2 var(--vm-font-head);
-  color: var(--vm-gold);
+  display: inline-block;
+  font: 400 19px/1.18 var(--vm-font-head);
+  background: var(--vm-metal-brass);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.95));
 }
 .vm-elev-box {
-  margin-top: 6px;
+  margin-top: 2px;
   padding: 6px 8px 5px;
-  border-radius: 4px;
-  background: rgba(10, 12, 16, 0.56);
-  border: 1px solid rgba(207, 176, 116, 0.22);
+  border-radius: 2px;
+  background-color: var(--vm-well);
+  background-image: var(--vm-grain);
+  background-size: 160px 160px;
+  background-blend-mode: overlay;
+  border: 1px solid #040405;
+  box-shadow: var(--vm-sink-sm);
 }
 .vm-elev-head {
   display: flex;
@@ -939,9 +1385,9 @@ body.vm-map-open #vedmak-map-handle {
 }
 .vm-elev-pen {
   padding: 0 5px;
-  border-radius: 3px;
+  border-radius: 2px;
   background: rgba(184, 67, 44, 0.24);
-  border: 1px solid rgba(184, 67, 44, 0.52);
+  border: 1px solid rgba(184, 67, 44, 0.56);
   color: #f4c6b9;
   font-size: 9.5px;
   font-weight: 600;
@@ -950,8 +1396,8 @@ body.vm-map-open #vedmak-map-handle {
   display: block;
   width: 100%;
   height: 52px;
-  border-radius: 3px;
-  background: linear-gradient(180deg, rgba(255, 240, 200, 0.03), rgba(8, 12, 18, 0.45));
+  border-radius: 2px;
+  background: linear-gradient(180deg, rgba(255, 240, 200, 0.025), rgba(6, 8, 12, 0.55));
 }
 .vm-warnings {
   display: flex;
@@ -963,18 +1409,132 @@ body.vm-map-open #vedmak-map-handle {
   align-items: center;
   gap: 6px;
   padding: 4px 8px;
-  border-radius: 4px;
-  background: rgba(184, 67, 44, 0.22);
-  border: 1px solid rgba(184, 67, 44, 0.65);
+  border-radius: 2px;
+  background-color: #241310;
+  background-image: var(--vm-grain);
+  background-size: 160px 160px;
+  background-blend-mode: overlay;
+  border: 1px solid rgba(184, 67, 44, 0.62);
+  box-shadow: var(--vm-sink-sm);
   color: #f4c6b9;
-  font-size: 11.5px;
+  font-size: 11px;
+  line-height: 1.3;
+}
+.vm-plan-box {
+  margin-top: 2px;
+  padding: 8px;
+  border-radius: 2px;
+  background-color: var(--vm-panel);
+  background-image:
+    linear-gradient(180deg, rgba(255, 245, 225, 0.05), rgba(0, 0, 0, 0.24)),
+    var(--vm-s-plate);
+  background-size: 100% 100%, 512px 512px;
+  border: 1px solid var(--vm-edge);
+  box-shadow: var(--vm-lift-sm), inset 0 0 0 1px rgba(201, 163, 82, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.vm-plan-box-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid #050607;
+  box-shadow: 0 1px 0 rgba(255, 240, 215, 0.06);
+}
+.vm-plan-box-title {
+  font: 400 12px/1.1 var(--vm-font-head);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #e4d2a6;
+  text-shadow: var(--vm-engrave);
+}
+.vm-plan-box-title i {
+  color: var(--vm-gold);
+  margin-right: 4px;
+}
+.vm-plan-swatches {
+  display: flex;
+  gap: 4px;
+}
+#vedmak-continent-curtain .vm-plan-swatch {
+  width: 16px;
+  height: 16px !important;
+  min-height: 16px;
+  padding: 0;
+  margin: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 245, 220, 0.35);
+  box-shadow: 0 0 0 1px #060708;
+  cursor: pointer;
+}
+#vedmak-continent-curtain .vm-plan-swatch.active {
+  border: 2px solid #fff6dc;
+  box-shadow: 0 0 0 1px #060708, 0 0 6px rgba(240, 214, 143, 0.65);
+}
+.vm-proposals-list {
+  box-shadow: var(--vm-lift-sm), inset 0 0 0 1px rgba(230, 166, 84, 0.28);
+}
+.vm-prop-item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 7px;
+  border-radius: 2px;
+  background: rgba(10, 11, 14, 0.65);
+  border: 1px solid rgba(230, 166, 84, 0.24);
+}
+.vm-prop-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.vm-prop-meta b {
+  font: 600 12px/1.25 var(--vm-font-body);
+  color: #f3dfb0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vm-prop-meta small {
+  font-size: 11px;
+  color: var(--vm-dim);
+}
+.vm-prop-acts {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.vm-prop-acts .vm-btn {
+  flex: 1 1 auto;
+}
+.vm-prop-acts .vm-btn.icon-only {
+  flex: 0 0 auto;
+}
+.vm-ruler-trail-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-top: 6px;
+  border-top: 1px solid #050607;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 215, 0.06);
+  font-size: 11px;
+  color: var(--vm-dim);
 }
 .vm-journey-followup {
-  margin-top: 4px;
-  padding: 7px 8px;
-  border-radius: 5px;
-  border: 1px solid rgba(207, 176, 116, 0.42);
-  background: linear-gradient(180deg, rgba(44, 36, 26, 0.72), rgba(20, 18, 16, 0.78));
+  margin-top: 2px;
+  padding: 8px;
+  border-radius: 2px;
+  border: 1px solid var(--vm-edge);
+  background-color: var(--vm-panel);
+  background-image:
+    linear-gradient(180deg, rgba(201, 163, 82, 0.1), rgba(0, 0, 0, 0.25)),
+    var(--vm-s-plate);
+  background-size: 100% 100%, 512px 512px;
+  box-shadow: var(--vm-lift-sm), inset 0 0 0 1px rgba(201, 163, 82, 0.25);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -990,7 +1550,7 @@ body.vm-map-open #vedmak-map-handle {
 .vm-journey-followup-head i { color: var(--vm-gold); margin-right: 3px; }
 .vm-journey-followup-head small { color: var(--vm-dim); }
 
-/* ─── Правая карточка инспектора («Гравюра»: компактное досье по содержимому, прошитая кожа + кованая сталь + пергамент) ─── */
+/* ─── Правая карточка инспектора («Гравюра»: компактное досье по содержимому, прошитая кожа + кованая сталь + тёмный пергамент) ─── */
 .vm-inspector {
   position: absolute;
   top: 12px;
@@ -998,19 +1558,22 @@ body.vm-map-open #vedmak-map-handle {
   height: auto;
   max-height: calc(100vh - 28px);
   z-index: 16;
-  width: 376px;
+  width: var(--vm-inspector-w);
   max-width: calc(100vw - 24px);
   display: none;
   flex-direction: column;
-  border-radius: 7px;
-  background:
-    radial-gradient(120% 80% at 50% 0%, rgba(255, 240, 210, 0.05), transparent 55%),
-    linear-gradient(180deg, rgba(25, 27, 32, 0.97), rgba(16, 17, 21, 0.98));
-  border: 1px solid #4c4840;
+  border-radius: 3px;
+  background-color: var(--vm-bg);
+  background-image:
+    radial-gradient(130% 90% at 50% 0%, rgba(255, 240, 215, 0.045), transparent 52%, rgba(0, 0, 0, 0.38)),
+    var(--vm-s-window);
+  background-size: 100% 100%, 512px 512px;
+  border: 1px solid var(--vm-edge);
   box-shadow:
-    0 18px 44px rgba(0, 0, 0, 0.88),
-    0 0 0 1px #060607,
-    inset 0 1px 0 rgba(255, 240, 215, 0.1);
+    0 22px 52px rgba(0, 0, 0, 0.92),
+    0 0 0 1px #040405,
+    inset 0 0 0 1px rgba(241, 236, 224, 0.07),
+    inset 0 1px 0 rgba(255, 242, 216, 0.12);
   overflow: hidden;
 }
 .vm-inspector.show { display: flex; }
@@ -1019,32 +1582,43 @@ body.vm-map-open #vedmak-map-handle {
   display: flex;
   align-items: center;
   gap: 11px;
-  padding: 12px 13px;
-  background:
-    radial-gradient(120% 90% at 35% 0%, rgba(255, 225, 190, 0.12), transparent 60%),
-    url("../assets/textures/leather.webp") center / 170px,
-    #2b2420;
-  background-blend-mode: normal, overlay, normal;
-  border-bottom: 1px solid #090807;
-  box-shadow: inset 0 -1px 0 rgba(207, 176, 116, 0.32), 0 4px 12px rgba(0, 0, 0, 0.45);
+  padding: 12px 13px 14px;
+  background-color: #2a231e;
+  background-image:
+    radial-gradient(75% 170% at 10% 45%, rgba(255, 232, 200, 0.15), transparent 60%),
+    linear-gradient(90deg, transparent 48%, rgba(0, 0, 0, 0.42)),
+    var(--vm-t-leather);
+  background-size: auto, auto, 190px;
+  background-blend-mode: normal, normal, overlay;
 }
 .vm-ins-head::before {
   content: "";
   position: absolute;
-  inset: 3px;
+  inset: 4px 4px 7px;
   border: 1px dashed rgba(214, 190, 150, 0.25);
-  border-radius: 5px;
+  border-radius: 2px;
   pointer-events: none;
 }
+.vm-ins-head::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: linear-gradient(180deg, #070708, rgba(255, 240, 215, 0.09));
+  pointer-events: none;
+}
+.vm-ins-head > * { position: relative; z-index: 1; }
 .vm-ins-thumb {
   position: relative;
   width: 56px;
   height: 56px;
   flex: none;
-  border-radius: 6px;
+  border-radius: 3px;
   background: radial-gradient(circle at 45% 35%, #373c42, #121418 82%);
-  border: 1.5px solid #8a7853;
-  box-shadow: 0 0 0 1.5px #070709, inset 0 1px 5px rgba(0, 0, 0, 0.78), 0 4px 12px rgba(0, 0, 0, 0.65);
+  border: 1px solid #8a7853;
+  box-shadow: 0 0 0 1.5px var(--vm-edge), inset 0 2px 5px rgba(0, 0, 0, 0.82), 0 4px 12px rgba(0, 0, 0, 0.72);
   display: grid;
   place-items: center;
   overflow: hidden;
@@ -1055,7 +1629,7 @@ body.vm-map-open #vedmak-map-handle {
   border-radius: 50%;
   padding: 5px;
   background: radial-gradient(circle at 40% 28%, #343740, #0f1014 78%);
-  border-color: #c9ae74;
+  border-color: var(--vm-gold);
 }
 .vm-ins-thumb img {
   width: 100%;
@@ -1086,16 +1660,20 @@ body.vm-map-open #vedmak-map-handle {
 }
 .vm-ins-title h3 {
   margin: 0;
-  font: 400 20px/1.12 var(--vm-font-head);
-  color: #f6efe0;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+  font: 400 22px/1.1 var(--vm-font-head);
+  letter-spacing: 0.03em;
+  background: var(--vm-metal);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.95));
   word-break: break-word;
 }
 .vm-ins-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
-  margin-top: 4px;
+  gap: 4px;
+  margin-top: 5px;
   font-size: 11px;
   color: var(--vm-dim);
 }
@@ -1103,30 +1681,32 @@ body.vm-map-open #vedmak-map-handle {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 1.5px 7px;
-  border-radius: 3px;
-  background: rgba(10, 11, 14, 0.65);
-  border: 1px solid rgba(207, 176, 116, 0.3);
-  font-size: 10.5px;
+  padding: 2px 7px;
+  border-radius: 2px;
+  background: var(--vm-field);
+  border: 1px solid #040405;
+  box-shadow: var(--vm-sink-sm), inset 0 0 0 1px rgba(201, 163, 82, 0.22);
+  font-size: 10px;
+  letter-spacing: 0.03em;
   color: #e4dccb;
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.7);
 }
 .vm-badge.is-bloc {
-  border-color: color-mix(in srgb, var(--bloc-c, #cfb074) 68%, #555);
-  box-shadow: inset 2.5px 0 0 var(--bloc-c, #cfb074), inset 0 1px 2px rgba(0, 0, 0, 0.7);
+  border-color: #040405;
+  box-shadow: var(--vm-sink-sm), inset 0 0 0 1px color-mix(in srgb, var(--bloc-c, #c9a352) 60%, #2a2c31);
 }
 .vm-badge.gm {
-  background: rgba(184, 67, 44, 0.28);
-  border-color: rgba(214, 96, 68, 0.7);
+  background: #2b1310;
+  border-color: #160705;
+  box-shadow: var(--vm-sink-sm), inset 0 0 0 1px rgba(214, 96, 68, 0.65);
   color: #f6c9bc;
 }
 .vm-ins-body {
   flex: 0 1 auto;
   overflow-y: auto;
-  padding: 12px 13px 13px;
+  padding: 10px 11px 12px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 9px;
 }
 
 /* Кованая двухколоночная строка фактов (Правитель + Репутация) */
@@ -1134,15 +1714,19 @@ body.vm-map-open #vedmak-map-handle {
   display: grid;
   grid-template-columns: 1fr;
   gap: 1px;
-  border-radius: 5px;
+  border-radius: 2px;
   overflow: hidden;
-  background: #07080a;
-  box-shadow: 0 0 0 1px #2f3138, inset 0 1px 3px rgba(0, 0, 0, 0.85);
+  background: #040405;
+  border: 1px solid #040405;
+  box-shadow: var(--vm-sink-sm);
 }
 .vm-ins-kv.cols-2 { grid-template-columns: 1fr 1fr; }
 .vm-ins-kv-cell {
-  padding: 8px 10px;
-  background: linear-gradient(180deg, #1d1f25, #14161a);
+  padding: 7px 9px;
+  background-color: var(--vm-well);
+  background-image: var(--vm-grain);
+  background-size: 160px 160px;
+  background-blend-mode: overlay;
   min-width: 0;
 }
 .vm-ins-kv-cell small {
@@ -1150,48 +1734,63 @@ body.vm-map-open #vedmak-map-handle {
   font: 600 9px/1.2 var(--vm-font-body);
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #9e937d;
+  color: #a89d86;
   margin-bottom: 2px;
 }
 .vm-ins-kv-cell b {
   display: block;
   font: 500 12.5px/1.25 var(--vm-font-body);
-  color: #f3ecdc;
+  color: var(--vm-silver);
 }
 .vm-ins-kv-cell b.t-gold { color: #ecd086; }
 .vm-ins-kv-cell b.t-good { color: #b7d7a2; }
 .vm-ins-kv-cell b.t-warn { color: #e5c48c; }
 .vm-ins-kv-cell b.t-bad  { color: #eba696; }
 
-/* Состаренный пергамент для сведений и описаний в инспекторе */
+/* Закопчённый велень-колодец для сведений и хроник в инспекторе (в тон «Гравюры», без резкой светлой вставки) */
 .vm-ins-parch {
   position: relative;
-  padding: 10px 12px 11px;
-  border-radius: 4px;
-  color: #241911;
-  background:
-    radial-gradient(95% 85% at 40% 30%, rgba(255, 250, 235, 0.36), transparent 68%),
-    linear-gradient(180deg, #d7cab0 0%, #c8b899 100%);
-  border: 1px solid rgba(72, 50, 25, 0.78);
+  padding: 9px 11px 10px;
+  border-radius: 2px;
+  color: #e8e0ce;
+  background-color: #151412;
+  background-image:
+    radial-gradient(120% 90% at 50% 0%, rgba(201, 163, 82, 0.085), transparent 64%),
+    var(--vm-grain);
+  background-size: 100% 100%, 160px 160px;
+  background-blend-mode: normal, overlay;
+  border: 1px solid #040405;
   box-shadow:
-    inset 0 1px 0 rgba(255, 250, 235, 0.48),
-    inset 0 0 16px rgba(74, 48, 22, 0.22),
-    inset 3px 0 0 #8c2a1b,
-    0 5px 14px -4px rgba(0, 0, 0, 0.72);
+    var(--vm-sink-sm),
+    inset 0 0 0 1px rgba(201, 163, 82, 0.22);
 }
 .vm-ins-parch-cap {
-  font: 700 9.5px/1.2 var(--vm-font-body);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 400 12px/1.1 var(--vm-font-head);
   letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: #634427;
-  padding-bottom: 4px;
+  color: #d7be85;
+  text-shadow: var(--vm-engrave);
+  padding-bottom: 5px;
   margin-bottom: 6px;
-  border-bottom: 1px solid rgba(72, 50, 25, 0.26);
+  border-bottom: 1px solid #050607;
+  box-shadow: 0 1px 0 rgba(201, 163, 82, 0.14);
+}
+.vm-ins-parch-cap::before {
+  content: "";
+  flex: none;
+  width: 5px;
+  height: 5px;
+  transform: rotate(45deg);
+  background: linear-gradient(135deg, #f0d68f, #7a5a25);
+  box-shadow: 0 0 0 1px #050607;
 }
 .vm-ins-parch-txt {
   margin: 0;
-  font: 400 12.8px/1.46 var(--vm-font-body);
-  color: #221710;
+  font: 400 12.6px/1.5 var(--vm-font-body);
+  color: #e6decd;
   white-space: pre-wrap;
 }
 
@@ -1208,19 +1807,22 @@ body.vm-map-open #vedmak-map-handle {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  border-radius: 3px;
-  border: 1px solid #3c3f49;
-  background: linear-gradient(180deg, #252830, #181a20);
-  color: #e6dfd0;
+  border-radius: 2px;
+  border: 1px solid var(--vm-edge);
+  background-color: #25262b;
+  background-image: linear-gradient(180deg, rgba(255, 245, 225, 0.08), rgba(0, 0, 0, 0.28)), var(--vm-s-btn);
+  background-size: 100% 100%, 256px 256px;
+  color: var(--vm-ink);
   font: 500 11px/1.15 var(--vm-font-body);
   cursor: pointer;
-  box-shadow: inset 0 1px 0 rgba(255, 245, 220, 0.08);
+  box-shadow: var(--vm-lift-sm);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.85);
 }
 #vedmak-continent-curtain .vm-ins-chip i { font-size: 10px; color: var(--vm-gold); }
 #vedmak-continent-curtain .vm-ins-chip:hover {
-  border-color: var(--vm-gold);
+  background-color: #303238;
   color: #fff;
-  background: linear-gradient(180deg, #323640, #20232a);
+  box-shadow: inset 0 1px 0 rgba(240, 214, 143, 0.28), inset 0 0 0 1px rgba(201, 163, 82, 0.38), 0 3px 8px -3px rgba(0, 0, 0, 0.9);
 }
 .vm-ins-actbar {
   display: flex;
@@ -1231,9 +1833,12 @@ body.vm-map-open #vedmak-map-handle {
 
 /* Сворачиваемый блок редактора ведущего внутри инспектора */
 .vm-ins-gm-fold {
-  border-radius: 5px;
-  border: 1px solid #353740;
-  background: rgba(12, 13, 17, 0.65);
+  border-radius: 2px;
+  border: 1px solid var(--vm-edge);
+  background-color: var(--vm-panel);
+  background-image: linear-gradient(180deg, rgba(255, 245, 225, 0.05), rgba(0, 0, 0, 0.24)), var(--vm-s-plate);
+  background-size: 100% 100%, 512px 512px;
+  box-shadow: var(--vm-lift-sm);
   overflow: hidden;
 }
 .vm-ins-gm-fold summary {
@@ -1243,36 +1848,65 @@ body.vm-map-open #vedmak-map-handle {
   padding: 8px 10px;
   cursor: pointer;
   list-style: none;
-  font: 600 10.5px/1.2 var(--vm-font-body);
-  letter-spacing: 0.12em;
+  font: 400 12.5px/1.1 var(--vm-font-head);
+  letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #d6c08f;
-  background: linear-gradient(180deg, #21232a, #17191f);
+  color: #e4d2a6;
+  text-shadow: var(--vm-engrave);
+  background-color: #27211d;
+  background-image: linear-gradient(90deg, rgba(201, 163, 82, 0.09), transparent 72%), var(--vm-t-leather);
+  background-size: auto, 180px;
+  background-blend-mode: normal, overlay;
 }
 .vm-ins-gm-fold summary::-webkit-details-marker { display: none; }
-.vm-ins-gm-fold summary .vm-fold-chev { margin-left: auto; transition: transform 0.16s ease; }
+.vm-ins-gm-fold summary .vm-fold-chev { margin-left: auto; color: var(--vm-gold); transition: transform 0.16s ease; }
 .vm-ins-gm-fold[open] summary .vm-fold-chev { transform: rotate(180deg); }
 .vm-ins-gm-body {
   padding: 10px;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  border-top: 1px solid #2b2d35;
+  border-top: 1px solid var(--vm-edge);
+  box-shadow: inset 0 1px 0 rgba(255, 240, 215, 0.06);
 }
 .vm-section {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 9px 10px;
-  border-radius: 5px;
-  background: rgba(0, 0, 0, 0.28);
-  border: 1px solid var(--vm-line-soft);
+  padding: 8px 9px;
+  border-radius: 2px;
+  background-color: var(--vm-panel);
+  background-image:
+    linear-gradient(180deg, rgba(255, 245, 225, 0.055), rgba(255, 245, 225, 0) 36%, rgba(0, 0, 0, 0.24)),
+    var(--vm-s-plate);
+  background-size: 100% 100%, 512px 512px;
+  border: 1px solid var(--vm-edge);
+  box-shadow: var(--vm-lift-sm);
 }
 .vm-section-title {
-  font: 600 10px/1 var(--vm-font-body);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid #050607;
+  box-shadow: 0 1px 0 rgba(255, 240, 215, 0.06);
+  font: 400 12.5px/1.1 var(--vm-font-head);
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: var(--vm-gold);
+  color: #ded8c8;
+  text-shadow: var(--vm-engrave);
+}
+.vm-section-title::before {
+  content: "";
+  flex: none;
+  width: 5px;
+  height: 5px;
+  transform: rotate(45deg);
+  background: linear-gradient(135deg, #f2ece0, #77726a);
+  box-shadow: 0 0 0 1px #050607, 0 1px 2px rgba(0, 0, 0, 0.8);
+}
+.vm-section-title > .vm-btn {
+  margin-left: auto;
 }
 .vm-desc {
   margin: 0;
@@ -1283,9 +1917,13 @@ body.vm-map-open #vedmak-map-handle {
 }
 .vm-gm-secret {
   padding: 7px 9px;
-  border-radius: 4px;
-  background: rgba(120, 34, 24, 0.18);
-  border-left: 2px solid var(--vm-blood);
+  border-radius: 2px;
+  background-color: #1b1110;
+  background-image: var(--vm-grain);
+  background-size: 160px 160px;
+  background-blend-mode: overlay;
+  border: 1px solid #050404;
+  box-shadow: var(--vm-sink-sm), inset 0 0 0 1px rgba(184, 67, 44, 0.36);
   color: #eccbc2;
   font-size: 12px;
   white-space: pre-wrap;
@@ -1293,7 +1931,7 @@ body.vm-map-open #vedmak-map-handle {
 .vm-link-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 5px;
 }
 .vm-nearby-list {
   display: flex;
@@ -1305,13 +1943,18 @@ body.vm-map-open #vedmak-map-handle {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding: 4px 6px;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.03);
+  padding: 5px 7px;
+  border-radius: 2px;
+  background-color: var(--vm-well);
+  background-image: var(--vm-grain);
+  background-size: 160px 160px;
+  background-blend-mode: overlay;
+  border: 1px solid #040405;
+  box-shadow: var(--vm-sink-sm);
   font-size: 12px;
 }
 .vm-nearby-item button {
-  padding: 2px 6px;
+  padding: 0 7px;
   height: 22px;
   font-size: 10.5px;
 }
@@ -1323,20 +1966,33 @@ body.vm-map-open #vedmak-map-handle {
   gap: 5px;
 }
 .vm-settlement-cell {
-  padding: 5px 7px;
-  border-radius: 4px;
-  background: rgba(255, 255, 255, 0.04);
+  padding: 6px 8px;
+  border-radius: 2px;
+  background-color: var(--vm-well);
+  background-image: var(--vm-grain);
+  background-size: 160px 160px;
+  background-blend-mode: overlay;
+  border: 1px solid #040405;
+  box-shadow: var(--vm-sink-sm);
   font-size: 11.5px;
 }
-.vm-settlement-cell small { color: var(--vm-dim); display: block; font-size: 10px; }
-.vm-settlement-cell b { color: var(--vm-silver); font-size: 13px; }
+.vm-settlement-cell small { color: var(--vm-dim); display: block; font-size: 9.5px; text-transform: uppercase; letter-spacing: 0.08em; }
+.vm-settlement-cell b {
+  display: inline-block;
+  font: 400 16px/1.2 var(--vm-font-head);
+  background: var(--vm-metal);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.95));
+}
 
 /* ─── Модальная форма редактора («Гравюра»: прошитая кожаная шапка, кованая сталь и латунь) ─── */
 .vm-modal-backdrop {
   position: absolute;
   inset: 0;
-  z-index: 30;
-  background: radial-gradient(circle at 50% 42%, rgba(8, 10, 14, 0.56), rgba(4, 5, 8, 0.78));
+  z-index: 60;
+  background: radial-gradient(circle at 50% 42%, rgba(8, 10, 14, 0.56), rgba(4, 5, 8, 0.8));
   display: none;
   align-items: center;
   justify-content: center;
@@ -1349,15 +2005,18 @@ body.vm-map-open #vedmak-map-handle {
   max-height: calc(100vh - 76px);
   display: flex;
   flex-direction: column;
-  border-radius: 8px;
-  background:
-    radial-gradient(120% 70% at 50% 0%, rgba(255, 240, 210, 0.05), transparent 55%),
-    linear-gradient(180deg, #21242b 0%, #14161b 100%);
-  border: 1px solid #574e40;
+  border-radius: 3px;
+  background-color: var(--vm-bg);
+  background-image:
+    radial-gradient(130% 90% at 50% 0%, rgba(255, 240, 215, 0.045), transparent 52%, rgba(0, 0, 0, 0.38)),
+    var(--vm-s-window);
+  background-size: 100% 100%, 512px 512px;
+  border: 1px solid var(--vm-edge);
   box-shadow:
-    0 24px 62px rgba(0, 0, 0, 0.92),
-    0 0 0 1px #060607,
-    inset 0 1px 0 rgba(255, 240, 215, 0.1);
+    0 24px 62px rgba(0, 0, 0, 0.94),
+    0 0 0 1px #040405,
+    inset 0 0 0 1px rgba(241, 236, 224, 0.07),
+    inset 0 1px 0 rgba(255, 242, 216, 0.12);
   overflow: hidden;
 }
 .vm-modal-head {
@@ -1366,36 +2025,47 @@ body.vm-map-open #vedmak-map-handle {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 12px 14px;
-  background:
-    radial-gradient(120% 90% at 35% 0%, rgba(255, 225, 190, 0.12), transparent 60%),
-    url("../assets/textures/leather.webp") center / 170px,
-    #2b2420;
-  background-blend-mode: normal, overlay, normal;
-  border-bottom: 1px solid #090807;
-  box-shadow: inset 0 -1px 0 rgba(207, 176, 116, 0.34), 0 4px 12px rgba(0, 0, 0, 0.45);
+  padding: 12px 14px 14px;
+  background-color: #2a231e;
+  background-image:
+    radial-gradient(75% 170% at 10% 45%, rgba(255, 232, 200, 0.15), transparent 60%),
+    linear-gradient(90deg, transparent 48%, rgba(0, 0, 0, 0.42)),
+    var(--vm-t-leather);
+  background-size: auto, auto, 190px;
+  background-blend-mode: normal, normal, overlay;
 }
 .vm-modal-head::before {
   content: "";
   position: absolute;
-  inset: 3px;
-  border: 1px dashed rgba(214, 190, 150, 0.24);
-  border-radius: 5px;
+  inset: 4px 4px 7px;
+  border: 1px dashed rgba(214, 190, 150, 0.25);
+  border-radius: 2px;
+  pointer-events: none;
+}
+.vm-modal-head::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: linear-gradient(180deg, #070708, rgba(255, 240, 215, 0.09));
   pointer-events: none;
 }
 .vm-modal-head > * { position: relative; z-index: 1; }
 .vm-modal-head h3 {
   margin: 0;
-  font: 400 18.5px/1.12 var(--vm-font-head);
-  color: #f6efe0;
-  letter-spacing: 0.05em;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.92);
+  font: 400 20px/1.1 var(--vm-font-head);
+  letter-spacing: 0.04em;
+  background: var(--vm-metal);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 1px 0 rgba(0, 0, 0, 0.95));
 }
 .vm-modal-body {
   padding: 13px 15px;
   overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: #5c5447 #13151a;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -1406,21 +2076,23 @@ body.vm-map-open #vedmak-map-handle {
   justify-content: flex-end;
   gap: 8px;
   padding: 10px 14px;
-  background: linear-gradient(180deg, #191b22 0%, #111317 100%);
-  border-top: 1px solid #35322c;
-  box-shadow: inset 0 1px 0 rgba(207, 176, 116, 0.14);
+  background-color: #131417;
+  background-image: linear-gradient(180deg, rgba(255, 245, 225, 0.04), rgba(0, 0, 0, 0.3)), var(--vm-s-plate);
+  background-size: 100% 100%, 512px 512px;
+  border-top: 1px solid var(--vm-edge);
+  box-shadow: inset 0 1px 0 rgba(255, 240, 215, 0.08);
 }
 
-/* Поля форм («Гравюра») */
+/* Поля форм («Гравюра»: утопленный железный колодец) */
 .vm-field {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 .vm-field label {
-  font: 600 10px/1.2 var(--vm-font-body);
+  font: 600 9.5px/1.2 var(--vm-font-body);
   color: #b8ad96;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 .vm-field input:not([type="checkbox"]):not([type="range"]):not([type="color"]),
@@ -1428,18 +2100,26 @@ body.vm-map-open #vedmak-map-handle {
 .vm-ruler-card input:not([type="checkbox"]):not([type="range"]) {
   width: 100%;
   padding: 6px 9px;
-  background: linear-gradient(180deg, #0d0f13 0%, #13151b 100%);
+  background-color: var(--vm-field);
+  background-image: var(--vm-grain);
+  background-size: 160px 160px;
+  background-blend-mode: overlay;
   color: var(--vm-silver);
-  border: 1px solid #44423c;
-  border-radius: 5px;
+  border: 1px solid var(--vm-field-edge);
+  border-radius: 2px;
   font: 400 12.5px/1.35 var(--vm-font-body);
-  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.65);
-  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+  box-shadow: var(--vm-sink-sm);
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
+}
+.vm-field input:not([type="checkbox"]):not([type="range"]):not([type="color"]):hover,
+.vm-field textarea:hover,
+.vm-ruler-card input:not([type="checkbox"]):not([type="range"]):hover {
+  border-color: #3a3c42;
 }
 .vm-field select,
 .vm-ruler-card select {
   width: 100%;
-  min-height: 31px;
+  min-height: 29px;
 }
 .vm-field textarea {
   resize: vertical;
@@ -1448,10 +2128,11 @@ body.vm-map-open #vedmak-map-handle {
   border-color: var(--vm-blood);
 }
 .vm-field input:focus,
-.vm-field textarea:focus {
+.vm-field textarea:focus,
+.vm-ruler-card input:focus {
   outline: none;
-  border-color: var(--vm-gold);
-  box-shadow: 0 0 0 1px rgba(207, 176, 116, 0.34), inset 0 1px 3px rgba(0, 0, 0, 0.7);
+  border-color: #6f6b62;
+  box-shadow: var(--vm-sink-sm), 0 0 0 1px rgba(241, 236, 224, 0.18);
 }
 .vm-row2 {
   display: grid;
@@ -1473,28 +2154,31 @@ body.vm-map-open #vedmak-map-handle {
 }
 .vm-check input { width: auto; }
 
-/* Галерея выбора 3/4-штампов и медальонов (крупные чёткие карточки без перекрытий на светло-каменном фоне) */
+/* Галерея выбора 3/4-штампов и медальонов (кованые плитки «Гравюры») */
 .vm-stamp-preview-bar {
   display: flex;
   align-items: center;
   gap: 10px;
   padding: 7px 10px;
   margin-bottom: 6px;
-  border-radius: 5px;
-  background: linear-gradient(180deg, #21242b, #16181e);
-  border: 1px solid rgba(207, 176, 116, 0.35);
+  border-radius: 2px;
+  background-color: var(--vm-panel);
+  background-image: linear-gradient(180deg, rgba(255, 245, 225, 0.06), rgba(0, 0, 0, 0.26)), var(--vm-s-plate);
+  background-size: 100% 100%, 512px 512px;
+  border: 1px solid var(--vm-edge);
+  box-shadow: var(--vm-lift-sm);
 }
 .vm-stamp-preview-ico {
   flex: none;
   width: 58px;
   height: 58px;
-  border-radius: 6px;
+  border-radius: 2px;
   display: grid;
   place-items: center;
   padding: 4px;
   background: radial-gradient(circle at 50% 45%, #556054 0%, #323934 72%, #202422 100%);
-  border: 1px solid rgba(207, 176, 116, 0.45);
-  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.55);
+  border: 1px solid var(--vm-gold);
+  box-shadow: 0 0 0 1px var(--vm-edge), inset 0 1px 4px rgba(0, 0, 0, 0.65);
 }
 .vm-stamp-preview-ico img {
   width: 100%;
@@ -1533,13 +2217,17 @@ body.vm-map-open #vedmak-map-handle {
 .vm-stamp-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
-  gap: 8px;
+  gap: 7px;
   max-height: 280px;
   overflow-y: auto;
   padding: 8px;
-  border-radius: 6px;
-  background: #121419;
-  border: 1px solid var(--vm-line);
+  border-radius: 2px;
+  background-color: var(--vm-well);
+  background-image: var(--vm-grain);
+  background-size: 160px 160px;
+  background-blend-mode: overlay;
+  border: 1px solid #040405;
+  box-shadow: var(--vm-sink);
   align-content: start;
 }
 #vedmak-continent-curtain .vm-stamp-opt {
@@ -1552,9 +2240,12 @@ body.vm-map-open #vedmak-map-handle {
   justify-content: flex-start;
   gap: 5px;
   padding: 6px 5px 7px;
-  border-radius: 5px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: linear-gradient(180deg, #1d2026, #16181d);
+  border-radius: 2px;
+  border: 1px solid var(--vm-edge);
+  background-color: #212328;
+  background-image: linear-gradient(180deg, rgba(255, 245, 225, 0.06), rgba(0, 0, 0, 0.28)), var(--vm-s-btn);
+  background-size: 100% 100%, 256px 256px;
+  box-shadow: var(--vm-lift-sm);
   cursor: pointer;
   color: #cfc8b8;
   font: 500 10.5px/1.22 var(--vm-font-body);
@@ -1562,7 +2253,7 @@ body.vm-map-open #vedmak-map-handle {
   line-height: 1.22;
   white-space: normal;
   overflow: visible;
-  transition: border-color 0.14s ease, background 0.14s ease, transform 0.12s ease;
+  transition: border-color 0.14s ease, background-color 0.14s ease, transform 0.12s ease, box-shadow 0.14s ease;
 }
 #vedmak-continent-curtain .vm-stamp-thumb {
   width: 64px;
@@ -1571,9 +2262,10 @@ body.vm-map-open #vedmak-map-handle {
   display: grid;
   place-items: center;
   padding: 3px;
-  border-radius: 5px;
+  border-radius: 2px;
   background: radial-gradient(circle at 50% 45%, #596457 0%, #343b36 74%, #212523 100%);
-  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.52);
+  border: 1px solid #050607;
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.56);
 }
 #vedmak-continent-curtain .vm-stamp-opt img {
   width: 54px;
@@ -1597,15 +2289,14 @@ body.vm-map-open #vedmak-map-handle {
   word-break: break-word;
 }
 #vedmak-continent-curtain .vm-stamp-opt:hover {
-  border-color: rgba(207, 176, 116, 0.6);
-  background: linear-gradient(180deg, #282b33, #1d2027);
+  background-color: #2b2d34;
   color: #fff;
+  box-shadow: inset 0 1px 0 rgba(240, 214, 143, 0.25), inset 0 0 0 1px rgba(201, 163, 82, 0.45), 0 4px 10px -2px rgba(0, 0, 0, 0.9);
   transform: translateY(-1px);
 }
 #vedmak-continent-curtain .vm-stamp-opt.selected {
-  border-color: var(--vm-gold);
-  background: linear-gradient(180deg, rgba(207, 176, 116, 0.24), rgba(207, 176, 116, 0.1));
-  box-shadow: 0 0 0 1px rgba(232, 192, 108, 0.45), inset 0 1px 0 rgba(255, 245, 220, 0.2);
+  background-color: #2e2920;
+  box-shadow: inset 0 1px 0 rgba(248, 226, 162, 0.35), inset 0 0 0 1.5px var(--vm-gold), 0 4px 10px -2px rgba(0, 0, 0, 0.92);
   color: #fff;
 }
 #vedmak-continent-curtain .vm-stamp-opt.selected .vm-stamp-thumb {
@@ -1874,10 +2565,14 @@ body.vm-map-open #vedmak-map-handle {
   z-index: 25;
   width: 296px;
   padding: 10px 12px;
-  border-radius: 7px;
-  background: linear-gradient(180deg, #21232b 0%, #14161b 100%);
-  border: 1px solid #584f40;
-  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.9), 0 0 0 1px #060607, inset 0 1px 0 rgba(255, 240, 215, 0.08);
+  border-radius: 3px;
+  background-color: var(--vm-bg);
+  background-image:
+    radial-gradient(130% 90% at 50% 0%, rgba(255, 240, 215, 0.045), transparent 52%, rgba(0, 0, 0, 0.38)),
+    var(--vm-s-window);
+  background-size: 100% 100%, 512px 512px;
+  border: 1px solid var(--vm-edge);
+  box-shadow: 0 20px 44px rgba(0, 0, 0, 0.92), 0 0 0 1px #040405, inset 0 1px 0 rgba(255, 240, 215, 0.1);
   display: none;
   flex-direction: column;
   gap: 8px;
@@ -1890,17 +2585,17 @@ body.vm-map-open #vedmak-map-handle {
   top: 14px;
   right: 14px;
   z-index: 15;
-  width: 56px;
-  height: 56px;
+  width: 58px;
+  height: 58px;
   padding: 0;
   border: 0;
   background: transparent;
   cursor: pointer;
-  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.72));
+  filter: drop-shadow(0 5px 12px rgba(0, 0, 0, 0.82));
   transition: transform 0.2s ease, right 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .vm-stage:has(.vm-inspector.show) .vm-compass-rose {
-  right: 392px;
+  right: calc(var(--vm-inspector-w) + 16px);
 }
 .vm-compass-rose:hover { transform: scale(1.06); }
 
@@ -1909,10 +2604,15 @@ body.vm-map-open #vedmak-map-handle {
   flex-direction: column;
   justify-content: center;
   gap: 3px;
-  padding: 4px 9px;
-  border-radius: 5px;
-  background: rgba(14, 16, 21, 0.86);
-  border: 1px solid rgba(207, 176, 116, 0.35);
+  padding: 4px 10px;
+  border-radius: 2px;
+  background-color: #191b1f;
+  background-image:
+    linear-gradient(180deg, rgba(255, 245, 225, 0.06), rgba(0, 0, 0, 0.3)),
+    var(--vm-s-plate);
+  background-size: 100% 100%, 512px 512px;
+  border: 1px solid var(--vm-edge);
+  box-shadow: var(--vm-lift-sm), 0 0 0 1px rgba(4, 4, 5, 0.85);
   color: var(--vm-ink);
   font: 500 11px/1.2 var(--vm-font-body);
 }
@@ -1922,37 +2622,52 @@ body.vm-map-open #vedmak-map-handle {
   border-top: 0;
 }
 
-/* Аккуратный вид MapLibre controls в «Гравюре» */
+/* Аккуратный вид MapLibre controls в «Гравюре» — воронёная сталь и латунные акценты */
 #vedmak-continent-curtain .maplibregl-ctrl-group {
-  background: rgba(22, 24, 30, 0.92);
-  border: 1px solid #3f434d;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+  background-color: #1f2024;
+  background-image: linear-gradient(180deg, rgba(255, 245, 225, 0.08), rgba(0, 0, 0, 0.3)), var(--vm-s-btn);
+  background-size: 100% 100%, 256px 256px;
+  border: 1px solid var(--vm-edge);
+  border-radius: 3px;
+  box-shadow: var(--vm-lift-sm), 0 0 0 1px #040405, 0 8px 18px rgba(0, 0, 0, 0.78);
+  overflow: hidden;
 }
 #vedmak-continent-curtain .maplibregl-ctrl-group button {
   color: var(--vm-silver);
-  border-color: #343740;
+  border-color: #090a0c;
+  background-color: transparent;
+  width: 30px;
+  height: 30px;
+}
+#vedmak-continent-curtain .maplibregl-ctrl-group button .maplibregl-ctrl-icon {
+  filter: invert(90%) sepia(14%) saturate(380%) hue-rotate(4deg) brightness(96%);
 }
 #vedmak-continent-curtain .maplibregl-ctrl-group button:hover {
-  background: rgba(207, 176, 116, 0.18);
+  background: rgba(201, 163, 82, 0.16);
+}
+#vedmak-continent-curtain .maplibregl-ctrl-group button:hover .maplibregl-ctrl-icon {
+  filter: invert(86%) sepia(36%) saturate(650%) hue-rotate(355deg) brightness(104%);
 }
 #vedmak-continent-curtain .maplibregl-ctrl-scale {
-  background: rgba(14, 16, 20, 0.82);
+  background: #17181b;
   border-color: var(--vm-gold);
   color: var(--vm-silver);
   font-family: var(--vm-font-body);
 }
 #vedmak-continent-curtain .maplibregl-popup-content {
-  background: linear-gradient(180deg, #22242c 0%, #15171d 100%);
+  background-color: var(--vm-bg);
+  background-image: linear-gradient(180deg, rgba(255, 245, 225, 0.05), rgba(0, 0, 0, 0.28)), var(--vm-s-plate);
+  background-size: 100% 100%, 512px 512px;
   color: var(--vm-silver);
-  border: 1px solid #595040;
-  border-radius: 6px;
+  border: 1px solid var(--vm-edge);
+  border-radius: 3px;
   padding: 8px 11px;
   font: 400 12px/1.38 var(--vm-font-body);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.88), 0 0 0 1px #060607, inset 0 1px 0 rgba(255, 240, 215, 0.08);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.9), 0 0 0 1px #040405, inset 0 1px 0 rgba(255, 240, 215, 0.1);
 }
 #vedmak-continent-curtain .maplibregl-popup-tip {
-  border-top-color: #17191f;
-  border-bottom-color: #21232b;
+  border-top-color: #17181b;
+  border-bottom-color: #1f2024;
 }
 
 /* ─── Группы фишек, выделение рамкой, панель выбора, кисть леса и переход на сцену ─── */
@@ -1977,9 +2692,13 @@ body.vm-map-open #vedmak-map-handle {
   align-items: center;
   gap: 8px;
   padding: 5px 7px;
-  border-radius: 5px;
-  background: rgba(12, 14, 18, 0.72);
-  border: 1px solid var(--vm-line-soft);
+  border-radius: 2px;
+  background-color: var(--vm-well);
+  background-image: var(--vm-grain);
+  background-size: 160px 160px;
+  background-blend-mode: overlay;
+  border: 1px solid #040405;
+  box-shadow: var(--vm-sink-sm);
 }
 .vm-grp-ava {
   width: 32px;
@@ -2048,22 +2767,24 @@ body.vm-map-open #vedmak-map-handle {
   align-items: center;
   gap: 12px;
   padding: 8px 12px;
-  border-radius: 7px;
-  background:
-    radial-gradient(120% 90% at 40% 0%, rgba(255, 225, 190, 0.1), transparent 62%),
-    url("../assets/textures/leather.webp") center / 170px,
-    #241f1c;
-  background-blend-mode: normal, overlay, normal;
-  border: 1px solid #6b5b43;
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.9), 0 0 0 1px #060607, inset 0 1px 0 rgba(255, 242, 212, 0.12);
+  border-radius: 3px;
+  background-color: #2a231e;
+  background-image:
+    radial-gradient(120% 90% at 40% 0%, rgba(255, 232, 200, 0.14), transparent 62%),
+    linear-gradient(90deg, transparent 52%, rgba(0, 0, 0, 0.4)),
+    var(--vm-t-leather);
+  background-size: auto, auto, 180px;
+  background-blend-mode: normal, normal, overlay;
+  border: 1px solid var(--vm-edge);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.92), 0 0 0 1px #040405, inset 0 1px 0 rgba(255, 242, 212, 0.12);
   max-width: calc(100% - 40px);
 }
 .vm-sel-bar::before {
   content: "";
   position: absolute;
   inset: 3px;
-  border: 1px dashed rgba(214, 190, 150, 0.22);
-  border-radius: 5px;
+  border: 1px dashed rgba(214, 190, 150, 0.24);
+  border-radius: 2px;
   pointer-events: none;
 }
 .vm-sel-bar > * { position: relative; z-index: 1; }
@@ -2107,7 +2828,8 @@ body.vm-map-open #vedmak-map-handle {
 .vm-bn-sel {
   min-height: 29px;
   height: 29px;
-  min-width: 176px;
+  width: 184px;
+  max-width: 184px;
   font-size: 12px;
 }
 .vm-bn-range {
@@ -2166,12 +2888,14 @@ body.vm-map-open #vedmak-map-handle {
   max-height: 376px;
   display: none;
   flex-direction: column;
-  border-radius: 8px;
-  background:
-    radial-gradient(120% 70% at 50% 0%, rgba(255, 240, 210, 0.04), transparent 55%),
-    linear-gradient(180deg, #21232b 0%, #14161b 100%);
-  border: 1px solid #595040;
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.92), 0 0 0 1px #060607, inset 0 1px 0 rgba(255, 240, 215, 0.09);
+  border-radius: 3px;
+  background-color: var(--vm-bg);
+  background-image:
+    radial-gradient(130% 90% at 50% 0%, rgba(255, 240, 215, 0.045), transparent 52%, rgba(0, 0, 0, 0.38)),
+    var(--vm-s-window);
+  background-size: 100% 100%, 512px 512px;
+  border: 1px solid var(--vm-edge);
+  box-shadow: 0 22px 52px rgba(0, 0, 0, 0.94), 0 0 0 1px #040405, inset 0 1px 0 rgba(255, 240, 215, 0.1);
   overflow: hidden;
 }
 .vm-scene-pop.show { display: flex; }
@@ -2180,25 +2904,36 @@ body.vm-map-open #vedmak-map-handle {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font: 600 11px/1.2 var(--vm-font-body);
-  letter-spacing: 0.14em;
+  font: 400 13.5px/1.15 var(--vm-font-head);
+  letter-spacing: 0.12em;
   text-transform: uppercase;
   color: #f4e6c4;
-  padding: 9px 10px 9px 12px;
-  background:
-    radial-gradient(120% 90% at 35% 0%, rgba(255, 225, 190, 0.12), transparent 60%),
-    url("../assets/textures/leather.webp") center / 170px,
-    #2b2420;
-  background-blend-mode: normal, overlay, normal;
-  border-bottom: 1px solid #090807;
-  box-shadow: inset 0 -1px 0 rgba(207, 176, 116, 0.3);
+  text-shadow: var(--vm-engrave);
+  padding: 9px 10px 11px 12px;
+  background-color: #2a231e;
+  background-image:
+    radial-gradient(75% 170% at 10% 45%, rgba(255, 232, 200, 0.15), transparent 60%),
+    linear-gradient(90deg, transparent 48%, rgba(0, 0, 0, 0.42)),
+    var(--vm-t-leather);
+  background-size: auto, auto, 190px;
+  background-blend-mode: normal, normal, overlay;
 }
 .vm-scene-pop-head::before {
   content: "";
   position: absolute;
-  inset: 3px;
-  border: 1px dashed rgba(214, 190, 150, 0.22);
-  border-radius: 4px;
+  inset: 3px 3px 6px;
+  border: 1px dashed rgba(214, 190, 150, 0.24);
+  border-radius: 2px;
+  pointer-events: none;
+}
+.vm-scene-pop-head::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: linear-gradient(180deg, #070708, rgba(255, 240, 215, 0.09));
   pointer-events: none;
 }
 .vm-scene-pop-head > * { position: relative; z-index: 1; }
@@ -2210,15 +2945,20 @@ body.vm-map-open #vedmak-map-handle {
   width: 100%;
   height: 29px;
   padding: 0 9px;
-  border-radius: 5px;
-  background: linear-gradient(180deg, #0d0f13, #13151b);
-  border: 1px solid #45423b;
+  border-radius: 2px;
+  background-color: var(--vm-field);
+  background-image: var(--vm-grain);
+  background-size: 160px 160px;
+  background-blend-mode: overlay;
+  border: 1px solid var(--vm-field-edge);
+  box-shadow: var(--vm-sink-sm);
   color: var(--vm-silver);
   font-size: 12px;
 }
 .vm-scene-pop-search input:focus {
   outline: none;
-  border-color: var(--vm-gold);
+  border-color: #6f6b62;
+  box-shadow: var(--vm-sink-sm), 0 0 0 1px rgba(241, 236, 224, 0.18);
 }
 .vm-scene-pop-list {
   display: flex;
@@ -2226,8 +2966,6 @@ body.vm-map-open #vedmak-map-handle {
   gap: 4px;
   padding: 7px 9px 9px;
   overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: #5c5447 #13151a;
   max-height: 280px;
 }
 .vm-scene-row {
@@ -2235,32 +2973,38 @@ body.vm-map-open #vedmak-map-handle {
   align-items: center;
   gap: 5px;
   padding: 3px;
-  border-radius: 5px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.04);
-  transition: border-color 0.12s ease, background 0.12s ease;
+  border-radius: 2px;
+  background-color: var(--vm-well);
+  background-image: var(--vm-grain);
+  background-size: 160px 160px;
+  background-blend-mode: overlay;
+  border: 1px solid #040405;
+  box-shadow: var(--vm-sink-sm);
+  transition: border-color 0.12s ease, background-color 0.12s ease;
 }
 .vm-scene-row:hover {
-  background: rgba(207, 176, 116, 0.1);
-  border-color: rgba(207, 176, 116, 0.35);
+  background-color: #212329;
+  border-color: rgba(201, 163, 82, 0.42);
 }
 
 /* Диалоги подтверждения Foundry DialogV2 из модуля vedmak-map (прошитая кожа + сталь «Гравюры») */
 .application.vm-confirm-dialog {
-  border: 1px solid #574e40 !important;
-  border-radius: 8px !important;
-  box-shadow: 0 22px 58px rgba(0, 0, 0, 0.92), 0 0 0 1px #060607 !important;
+  border: 1px solid var(--vm-edge) !important;
+  border-radius: 3px !important;
+  box-shadow: 0 22px 58px rgba(0, 0, 0, 0.94), 0 0 0 1px #040405 !important;
   overflow: hidden;
 }
 .application.vm-confirm-dialog .window-header {
   position: relative;
-  background:
-    radial-gradient(120% 90% at 35% 0%, rgba(255, 225, 190, 0.12), transparent 60%),
-    url("../assets/textures/leather.webp") center / 170px,
-    #2b2420 !important;
-  background-blend-mode: normal, overlay, normal;
-  border-bottom: 1px solid #090807 !important;
-  box-shadow: inset 0 -1px 0 rgba(207, 176, 116, 0.32);
+  background-color: #2a231e !important;
+  background-image:
+    radial-gradient(75% 170% at 10% 45%, rgba(255, 232, 200, 0.15), transparent 60%),
+    linear-gradient(90deg, transparent 48%, rgba(0, 0, 0, 0.42)),
+    var(--vm-t-leather) !important;
+  background-size: auto, auto, 190px;
+  background-blend-mode: normal, normal, overlay;
+  border-bottom: 1px solid #070708 !important;
+  box-shadow: inset 0 -1px 0 rgba(201, 163, 82, 0.32);
 }
 .application.vm-confirm-dialog .window-title {
   font-family: var(--vm-font-head) !important;
@@ -2268,8 +3012,12 @@ body.vm-map-open #vedmak-map-handle {
   letter-spacing: 0.04em;
 }
 .application.vm-confirm-dialog .window-content {
-  background: linear-gradient(180deg, #21242b 0%, #14161b 100%) !important;
-  color: #e4dfd3 !important;
+  background-color: var(--vm-bg) !important;
+  background-image:
+    radial-gradient(130% 90% at 50% 0%, rgba(255, 240, 215, 0.045), transparent 52%, rgba(0, 0, 0, 0.38)),
+    var(--vm-s-window) !important;
+  background-size: 100% 100%, 512px 512px;
+  color: var(--vm-ink) !important;
 }
 .vm-scene-row.is-active { border-color: rgba(184, 67, 44, 0.65); background: rgba(184, 67, 44, 0.12); }
 .vm-scene-row.is-view:not(.is-active) { border-color: rgba(207, 176, 116, 0.5); }
@@ -2428,12 +3176,14 @@ body.vm-map-open #vedmak-map-handle {
   align-items: center;
   gap: 8px;
   padding: 6px 13px;
-  border-radius: 20px;
-  background: rgba(16, 18, 23, 0.9);
-  border: 1px solid rgba(207, 176, 116, 0.55);
+  border-radius: 3px;
+  background-color: #191b1f;
+  background-image: linear-gradient(180deg, rgba(255, 245, 225, 0.07), rgba(0, 0, 0, 0.32)), var(--vm-s-plate);
+  background-size: 100% 100%, 512px 512px;
+  border: 1px solid var(--vm-edge);
+  box-shadow: var(--vm-lift-sm), 0 0 0 1px #040405, inset 0 0 0 1px rgba(201, 163, 82, 0.25);
   color: #f3e4bf;
   font: 500 12px/1 var(--vm-font-body);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.78);
   pointer-events: none;
 }
 .vm-loading-pill.show { display: inline-flex; }
@@ -2445,21 +3195,23 @@ body.vm-map-open #vedmak-map-handle {
   bottom: 58px;
   left: 50%;
   transform: translate3d(-50%, 10px, 0);
-  z-index: 48;
+  z-index: 65;
   display: inline-flex;
   align-items: center;
   gap: 8px;
   padding: 7px 14px;
-  border-radius: 7px;
-  background:
-    radial-gradient(120% 90% at 35% 0%, rgba(255, 225, 190, 0.12), transparent 62%),
-    url("../assets/textures/leather.webp") center / 170px,
-    #25201c;
-  background-blend-mode: normal, overlay, normal;
-  border: 1px solid #6b5b43;
+  border-radius: 3px;
+  background-color: #2a231e;
+  background-image:
+    radial-gradient(120% 90% at 35% 0%, rgba(255, 232, 200, 0.14), transparent 62%),
+    linear-gradient(90deg, transparent 52%, rgba(0, 0, 0, 0.4)),
+    var(--vm-t-leather);
+  background-size: auto, auto, 180px;
+  background-blend-mode: normal, normal, overlay;
+  border: 1px solid var(--vm-edge);
   color: #f6ecd6;
   font: 500 12px/1.2 var(--vm-font-body);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.88), 0 0 0 1px #060607, inset 0 1px 0 rgba(255, 240, 215, 0.12);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.92), 0 0 0 1px #040405, inset 0 1px 0 rgba(255, 240, 215, 0.12);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.16s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
@@ -2468,8 +3220,8 @@ body.vm-map-open #vedmak-map-handle {
   content: "";
   position: absolute;
   inset: 3px;
-  border: 1px dashed rgba(214, 190, 150, 0.22);
-  border-radius: 4px;
+  border: 1px dashed rgba(214, 190, 150, 0.24);
+  border-radius: 2px;
   pointer-events: none;
 }
 .vm-toast > * { position: relative; z-index: 1; }
@@ -2497,13 +3249,15 @@ body.vm-map-open #vedmak-map-handle {
   z-index: 44;
   min-width: 196px;
   max-width: 260px;
-  border-radius: 7px;
+  border-radius: 3px;
   overflow: hidden;
-  background:
-    radial-gradient(120% 80% at 30% 0%, rgba(255, 240, 210, 0.06), transparent 60%),
-    linear-gradient(180deg, #21242b 0%, #14161c 100%);
-  border: 1px solid #625541;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.88), 0 0 0 1px #060607, inset 0 1px 0 rgba(255, 242, 212, 0.1);
+  background-color: var(--vm-bg);
+  background-image:
+    radial-gradient(120% 80% at 30% 0%, rgba(255, 240, 210, 0.05), transparent 60%),
+    var(--vm-s-plate);
+  background-size: 100% 100%, 512px 512px;
+  border: 1px solid var(--vm-edge);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.92), 0 0 0 1px #040405, inset 0 0 0 1px rgba(201, 163, 82, 0.22), inset 0 1px 0 rgba(255, 242, 212, 0.1);
   pointer-events: none;
   opacity: 0;
   transition: opacity 0.11s ease;
@@ -2530,8 +3284,8 @@ body.vm-map-open #vedmak-map-handle {
 }
 .vm-ht-ico.is-badge {
   border-radius: 50%;
-  background: rgba(14, 16, 21, 0.92);
-  border: 1px solid rgba(207, 176, 116, 0.45);
+  background: var(--vm-well);
+  border: 1px solid rgba(201, 163, 82, 0.45);
   display: grid;
   place-items: center;
   font-size: 14px;
@@ -2543,9 +3297,9 @@ body.vm-map-open #vedmak-map-handle {
   gap: 1px;
 }
 .vm-ht-txt b {
-  font: 600 13px/1.15 var(--vm-font-head);
+  font: 400 15px/1.12 var(--vm-font-head);
   color: #f6ead0;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.03em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2562,8 +3316,9 @@ body.vm-map-open #vedmak-map-handle {
   align-items: center;
   gap: 6px;
   padding: 5px 10px 6px;
-  border-top: 1px solid rgba(207, 176, 116, 0.2);
-  background: rgba(207, 176, 116, 0.08);
+  border-top: 1px solid #050607;
+  box-shadow: inset 0 1px 0 rgba(201, 163, 82, 0.16);
+  background: rgba(10, 11, 13, 0.65);
   font-size: 11px;
   color: #e3d6b8;
 }
@@ -2577,13 +3332,15 @@ body.vm-map-open #vedmak-map-handle {
   display: none;
   min-width: 252px;
   max-width: 292px;
-  border-radius: 8px;
+  border-radius: 3px;
   overflow: hidden;
-  background:
-    radial-gradient(120% 70% at 50% 0%, rgba(255, 240, 210, 0.04), transparent 55%),
-    linear-gradient(180deg, #21232b 0%, #14161b 100%);
-  border: 1px solid #635642;
-  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.94), 0 0 0 1px #060607, inset 0 1px 0 rgba(255, 242, 212, 0.1);
+  background-color: var(--vm-bg);
+  background-image:
+    radial-gradient(130% 90% at 50% 0%, rgba(255, 240, 215, 0.045), transparent 52%, rgba(0, 0, 0, 0.38)),
+    var(--vm-s-window);
+  background-size: 100% 100%, 512px 512px;
+  border: 1px solid var(--vm-edge);
+  box-shadow: 0 22px 52px rgba(0, 0, 0, 0.94), 0 0 0 1px #040405, inset 0 1px 0 rgba(255, 242, 212, 0.1);
 }
 .vm-ctx-menu.show { display: block; }
 .vm-ctx-head {
@@ -2591,28 +3348,39 @@ body.vm-map-open #vedmak-map-handle {
   display: flex;
   flex-direction: column;
   gap: 1px;
-  padding: 8px 11px;
-  background:
-    radial-gradient(120% 90% at 35% 0%, rgba(255, 225, 190, 0.12), transparent 60%),
-    url("../assets/textures/leather.webp") center / 170px,
-    #2b2420;
-  background-blend-mode: normal, overlay, normal;
-  border-bottom: 1px solid #090807;
-  box-shadow: inset 0 -1px 0 rgba(207, 176, 116, 0.3);
+  padding: 8px 11px 10px;
+  background-color: #2a231e;
+  background-image:
+    radial-gradient(75% 170% at 10% 45%, rgba(255, 232, 200, 0.15), transparent 60%),
+    linear-gradient(90deg, transparent 48%, rgba(0, 0, 0, 0.42)),
+    var(--vm-t-leather);
+  background-size: auto, auto, 190px;
+  background-blend-mode: normal, normal, overlay;
 }
 .vm-ctx-head::before {
   content: "";
   position: absolute;
-  inset: 3px;
-  border: 1px dashed rgba(214, 190, 150, 0.22);
-  border-radius: 4px;
+  inset: 3px 3px 6px;
+  border: 1px dashed rgba(214, 190, 150, 0.24);
+  border-radius: 2px;
+  pointer-events: none;
+}
+.vm-ctx-head::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: linear-gradient(180deg, #070708, rgba(255, 240, 215, 0.09));
   pointer-events: none;
 }
 .vm-ctx-head > * { position: relative; z-index: 1; }
 .vm-ctx-head b {
-  font: 600 13px/1.15 var(--vm-font-head);
+  font: 400 15px/1.15 var(--vm-font-head);
   color: #f6ecd5;
   letter-spacing: 0.03em;
+  text-shadow: var(--vm-engrave);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2637,33 +3405,33 @@ body.vm-map-open #vedmak-map-handle {
   padding: 5px 8px;
   margin: 0;
   border: 1px solid transparent;
-  border-radius: 5px;
+  border-radius: 2px;
   background: transparent;
   color: var(--vm-silver);
   font: 500 12px/1.2 var(--vm-font-body);
   text-align: left;
   cursor: pointer;
   box-shadow: none;
-  transition: background 0.1s ease, border-color 0.1s ease, color 0.1s ease;
+  transition: background-color 0.1s ease, border-color 0.1s ease, color 0.1s ease;
 }
 #vedmak-continent-curtain .vm-ctx-item:hover {
-  background: rgba(207, 176, 116, 0.15);
-  border-color: rgba(207, 176, 116, 0.42);
+  background: #2a2c31;
+  border-color: rgba(201, 163, 82, 0.36);
   color: #fff8e8;
 }
 #vedmak-continent-curtain .vm-ctx-item.gold {
   color: #f3dfb0;
-  background: rgba(207, 176, 116, 0.08);
+  background: rgba(201, 163, 82, 0.07);
 }
 #vedmak-continent-curtain .vm-ctx-item.gold:hover {
-  background: rgba(207, 176, 116, 0.22);
-  border-color: rgba(232, 192, 108, 0.65);
+  background: rgba(201, 163, 82, 0.2);
+  border-color: rgba(232, 192, 108, 0.58);
   color: #fff;
 }
 .vm-ctx-item i {
   width: 15px;
   text-align: center;
-  color: #cfb074;
+  color: var(--vm-gold);
   font-size: 12px;
   flex: none;
 }
@@ -2677,16 +3445,18 @@ body.vm-map-open #vedmak-map-handle {
 .vm-ctx-item kbd {
   font: 600 9.5px/1 var(--vm-font-body);
   padding: 2px 5px;
-  border-radius: 3px;
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 2px;
+  background: var(--vm-field);
+  border: 1px solid var(--vm-field-edge);
+  box-shadow: var(--vm-sink-sm);
   color: var(--vm-dim);
   flex: none;
 }
 .vm-ctx-sep {
-  height: 1px;
+  height: 0;
   margin: 3px 6px;
-  background: linear-gradient(90deg, transparent, rgba(207, 176, 116, 0.26), transparent);
+  border-top: 1px solid #050607;
+  border-bottom: 1px solid rgba(255, 240, 215, 0.06);
 }
 
 /* ─── Подсветка фишки отряда во время плавного анимированного похода ─── */
@@ -2721,25 +3491,26 @@ body.vm-map-open #vedmak-map-handle {
   align-items: center;
   justify-content: center;
   gap: 7px;
-  border-radius: 5px;
-  background:
-    radial-gradient(120% 90% at 35% 0%, rgba(255, 225, 190, 0.1), transparent 60%),
-    linear-gradient(180deg, #2b241f 0%, #191614 100%);
-  border: 1px solid #756142;
+  border-radius: 2px;
+  background-color: #25262b;
+  background-image: linear-gradient(180deg, rgba(255, 245, 225, 0.09), rgba(0, 0, 0, 0.28)), var(--vm-s-btn);
+  background-size: 100% 100%, 256px 256px;
+  border: 1px solid var(--vm-edge);
   color: #f3e2bb;
-  font: 600 11.5px/1.2 var(--font-primary, Georgia, serif);
-  letter-spacing: 0.02em;
+  font: 500 11.5px/1.2 var(--vm-font-body);
+  letter-spacing: 0.03em;
   cursor: pointer;
-  box-shadow: inset 0 1px 0 rgba(255, 240, 210, 0.14), 0 2px 6px rgba(0, 0, 0, 0.35);
-  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+  box-shadow: var(--vm-lift-sm), inset 0 0 0 1px rgba(201, 163, 82, 0.28);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.85);
+  transition: background-color 0.12s ease, box-shadow 0.12s ease, color 0.12s ease;
 }
 .vm-chat-map-btn:hover {
-  border-color: #e8c06c;
-  background: linear-gradient(180deg, #3a2f26 0%, #231d19 100%);
+  background-color: #31302e;
+  box-shadow: inset 0 1px 0 rgba(248, 226, 162, 0.34), inset 0 0 0 1px rgba(226, 188, 108, 0.5), 0 4px 10px -3px rgba(0, 0, 0, 0.9);
   color: #fff7e2;
 }
 .vm-chat-map-btn i {
-  color: #e8c06c;
+  color: var(--vm-gold-lite);
   font-size: 12px;
 }
 
@@ -2755,10 +3526,12 @@ body.vm-map-open #vedmak-map-handle {
   gap: 9px;
   max-width: min(620px, calc(100vw - 380px));
   padding: 6px 10px 6px 12px;
-  border-radius: 7px;
-  background: linear-gradient(180deg, rgba(16, 24, 28, 0.94), rgba(10, 15, 19, 0.95));
-  border: 1px solid color-mix(in srgb, var(--plan-col, #5ed6b8) 65%, #3c464a);
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  border-radius: 3px;
+  background-color: #191b1f;
+  background-image: linear-gradient(180deg, rgba(255, 245, 225, 0.06), rgba(0, 0, 0, 0.3)), var(--vm-s-plate);
+  background-size: 100% 100%, 512px 512px;
+  border: 1px solid var(--vm-edge);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.86), 0 0 0 1px #040405, inset 0 0 0 1px color-mix(in srgb, var(--plan-col, #c9a352) 48%, #2a2c31);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.18s ease, transform 0.18s ease;
@@ -2768,13 +3541,25 @@ body.vm-map-open #vedmak-map-handle {
   pointer-events: auto;
   transform: translateX(-50%) translateY(0);
 }
+.vm-stage:has(.vm-ruler-card.show) .vm-plan-pill {
+  left: calc(var(--vm-left-offset) + var(--vm-ruler-w) + 12px);
+  transform: translateX(0) translateY(-10px);
+  max-width: min(520px, calc(100vw - var(--vm-left-offset) - var(--vm-ruler-w) - 96px));
+}
+.vm-stage:has(.vm-ruler-card.show) .vm-plan-pill.show {
+  transform: translateX(0) translateY(0);
+}
+.vm-stage:has(.vm-ruler-card.show):has(.vm-inspector.show) .vm-plan-pill {
+  max-width: min(460px, calc(100vw - var(--vm-left-offset) - var(--vm-ruler-w) - var(--vm-inspector-w) - 36px));
+}
 .vm-plan-dot {
   width: 9px;
   height: 9px;
   border-radius: 50%;
   flex: none;
-  background: var(--plan-col, #5ed6b8);
-  box-shadow: 0 0 10px var(--plan-col, #5ed6b8);
+  background: var(--plan-col, #c9a352);
+  border: 1px solid #060708;
+  box-shadow: 0 0 8px var(--plan-col, #c9a352);
 }
 .vm-plan-txt {
   display: flex;
@@ -2784,14 +3569,14 @@ body.vm-map-open #vedmak-map-handle {
 }
 .vm-plan-txt b {
   font: 600 12.5px/1.2 var(--vm-font-body);
-  color: #eef6f2;
+  color: var(--vm-silver);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .vm-plan-txt small {
   font: 400 11px/1.2 var(--vm-font-body);
-  color: #a9c6be;
+  color: var(--vm-dim);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2801,6 +3586,14 @@ body.vm-map-open #vedmak-map-handle {
   align-items: center;
   gap: 4px;
   flex: none;
+}
+.vm-plan-pill.is-proposal {
+  border-style: dashed;
+  border-color: rgba(230, 166, 84, 0.55);
+}
+.vm-prop-badge-btn {
+  border-color: rgba(230, 166, 84, 0.55) !important;
+  color: #f7dba2 !important;
 }
 
 
@@ -2965,9 +3758,13 @@ body.vm-map-open #vedmak-map-handle {
   justify-content: space-between;
   gap: 8px;
   padding: 5px 8px;
-  border-radius: 4px;
-  background: rgba(207, 176, 116, 0.12);
-  border: 1px solid rgba(207, 176, 116, 0.42);
+  border-radius: 2px;
+  background-color: var(--vm-well);
+  background-image: var(--vm-grain);
+  background-size: 160px 160px;
+  background-blend-mode: overlay;
+  border: 1px solid #040405;
+  box-shadow: var(--vm-sink-sm), inset 0 0 0 1px rgba(201, 163, 82, 0.3);
   font-size: 11.5px;
   color: #f2e4c4;
 }
@@ -2975,27 +3772,259 @@ body.vm-map-open #vedmak-map-handle {
   color: var(--vm-gold);
   margin-right: 4px;
 }
-.vm-ruler-unit-sel {
+#vedmak-continent-curtain select.vm-ruler-unit-sel {
   height: 22px;
-  padding: 0 5px;
+  min-height: 22px;
+  line-height: 20px;
+  padding: 0 22px 0 6px;
   font-size: 11px;
-  border-radius: 3px;
-  background: #171a20;
-  color: var(--vm-silver);
-  border: 1px solid rgba(207, 176, 116, 0.35);
+  width: 120px;
   max-width: 120px;
 }
 
 .vm-enc-gen-out {
   margin-top: 8px;
-  padding: 7px 9px;
-  border-radius: 4px;
-  background: rgba(207, 176, 116, 0.10);
-  border: 1px solid rgba(207, 176, 116, 0.36);
+  padding: 8px 10px;
+  border-radius: 2px;
+  background-color: #151412;
+  background-image: radial-gradient(120% 90% at 50% 0%, rgba(201, 163, 82, 0.085), transparent 64%), var(--vm-grain);
+  background-size: 100% 100%, 160px 160px;
+  background-blend-mode: normal, overlay;
+  border: 1px solid #040405;
+  box-shadow: var(--vm-sink-sm), inset 0 0 0 1px rgba(201, 163, 82, 0.24);
   color: #ebe3d0;
   font-size: 12px;
-  line-height: 1.4;
+  line-height: 1.45;
 }
 .vm-enc-gen-out b {
   color: #ecd086;
+}
+
+/* ─── Лента Летописи Континента (модальное окно) ─── */
+.vm-cf-bar {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.vm-cf-list {
+  max-height: 56vh;
+  overflow-y: auto;
+  padding-right: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.vm-cf-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 2px;
+  background-color: var(--vm-well);
+  background-image: var(--vm-grain);
+  background-size: 160px 160px;
+  background-blend-mode: overlay;
+  border: 1px solid #040405;
+  box-shadow: var(--vm-sink-sm), inset 0 0 0 1px rgba(201, 163, 82, 0.16);
+}
+.vm-cf-main {
+  min-width: 0;
+  flex: 1;
+}
+.vm-cf-date {
+  font: 600 10.5px/1.2 var(--vm-font-body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--vm-gold);
+}
+.vm-cf-title {
+  margin-top: 2px;
+  font: 400 15px/1.2 var(--vm-font-head);
+  color: var(--vm-silver);
+}
+.vm-cf-text {
+  font-size: 12px;
+  color: #cfc9bc;
+  margin-top: 3px;
+  line-height: 1.42;
+}
+.vm-cf-empty {
+  padding: 18px;
+  text-align: center;
+  color: var(--vm-dim);
+  border-radius: 2px;
+  background: var(--vm-well);
+  border: 1px solid #040405;
+  box-shadow: var(--vm-sink-sm);
+}
+
+/* ─── Карточки чата из модуля vedmak-map (единый тёмный стиль «Гравюры») ─── */
+.vm-chat-card {
+  border: 1px solid var(--vm-edge);
+  border-radius: 3px;
+  overflow: hidden;
+  background-color: var(--vm-bg);
+  background-image: var(--vm-s-window);
+  background-size: 512px 512px;
+  color: var(--vm-ink);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(201, 163, 82, 0.2);
+}
+.vm-chat-card-head {
+  position: relative;
+  padding: 8px 10px 9px;
+  background-color: #2a231e;
+  background-image:
+    radial-gradient(75% 170% at 10% 45%, rgba(255, 232, 200, 0.14), transparent 60%),
+    linear-gradient(90deg, transparent 48%, rgba(0, 0, 0, 0.4)),
+    var(--vm-t-leather);
+  background-size: auto, auto, 180px;
+  background-blend-mode: normal, normal, overlay;
+  border-bottom: 1px solid #070708;
+  box-shadow: inset 0 -1px 0 rgba(201, 163, 82, 0.25);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.vm-chat-card-head strong {
+  font: 400 15.5px/1.15 var(--vm-font-head);
+  color: var(--vm-silver);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.9);
+}
+.vm-chat-card-head strong i {
+  color: var(--vm-gold-lite);
+  margin-right: 5px;
+}
+.vm-chat-card-meta {
+  font: 600 9.5px/1.2 var(--vm-font-body);
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: #d7be85;
+  white-space: nowrap;
+}
+.vm-chat-card-body {
+  padding: 9px 11px;
+  background-color: #151412;
+  background-image: radial-gradient(120% 90% at 50% 0%, rgba(201, 163, 82, 0.06), transparent 64%), var(--vm-grain);
+  background-size: 100% 100%, 160px 160px;
+  background-blend-mode: normal, overlay;
+  color: #e6decd;
+  font-size: 12.5px;
+  line-height: 1.46;
+}
+.vm-chat-card-sub {
+  font: 600 10px/1.2 var(--vm-font-body);
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--vm-gold);
+  margin-bottom: 5px;
+}
+.vm-chat-card-twist {
+  margin: 6px 0 0;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(201, 163, 82, 0.28);
+  font-style: italic;
+  color: #d8c8aa;
+}
+.vm-chat-card-warn {
+  margin-top: 6px;
+  padding: 5px 8px;
+  border-radius: 2px;
+  background: rgba(184, 67, 44, 0.18);
+  border: 1px solid rgba(184, 67, 44, 0.5);
+  color: #f0b2a2;
+  font-size: 11.5px;
+}
+.vm-chat-card-acts {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid #050607;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 215, 0.06);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+.vm-chat-card-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: auto !important;
+  min-height: 25px;
+  padding: 4px 9px;
+  border-radius: 2px;
+  border: 1px solid var(--vm-edge);
+  background-color: #25262b;
+  background-image: linear-gradient(180deg, rgba(255, 245, 225, 0.09), rgba(0, 0, 0, 0.28)), var(--vm-s-btn);
+  background-size: 100% 100%, 256px 256px;
+  box-shadow: var(--vm-lift-sm), inset 0 0 0 1px rgba(201, 163, 82, 0.28);
+  color: #f3e2bb;
+  font: 500 11.5px/1.2 var(--vm-font-body);
+  cursor: pointer;
+}
+.vm-chat-card-btn:hover {
+  background-color: #32312f;
+  color: #fff8e6;
+}
+.vm-chat-card-btn.is-danger {
+  background-color: #461e17;
+  box-shadow: var(--vm-lift-sm), inset 0 0 0 1px rgba(184, 67, 44, 0.45);
+  color: #f7d7c8;
+}
+.vm-chat-card-btn.is-danger:hover {
+  background-color: #5e261d;
+  color: #fff;
+}
+
+/* ─── Единые полосы прокрутки «Гравюры» (контраст >= 3:1; legacy WebKit fallback строго в @supports not) ─── */
+#vedmak-continent-curtain :is(.vm-sb-body, .vm-ins-body, .vm-ruler-body, .vm-modal-body, .vm-search-results, .vm-scene-pop-list, .vm-stamp-grid, .vm-cf-list) {
+  scrollbar-width: thin;
+  scrollbar-color: var(--vm-sb-thumb) var(--vm-sb-track);
+}
+@supports not (scrollbar-color: auto) {
+  #vedmak-continent-curtain :is(.vm-sb-body, .vm-ins-body, .vm-ruler-body, .vm-modal-body, .vm-search-results, .vm-scene-pop-list, .vm-stamp-grid, .vm-cf-list) {
+    scrollbar-width: auto;
+  }
+  #vedmak-continent-curtain :is(.vm-sb-body, .vm-ins-body, .vm-ruler-body, .vm-modal-body, .vm-search-results, .vm-scene-pop-list, .vm-stamp-grid, .vm-cf-list)::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+  #vedmak-continent-curtain :is(.vm-sb-body, .vm-ins-body, .vm-ruler-body, .vm-modal-body, .vm-search-results, .vm-scene-pop-list, .vm-stamp-grid, .vm-cf-list)::-webkit-scrollbar-track {
+    background: var(--vm-sb-track);
+  }
+  #vedmak-continent-curtain :is(.vm-sb-body, .vm-ins-body, .vm-ruler-body, .vm-modal-body, .vm-search-results, .vm-scene-pop-list, .vm-stamp-grid, .vm-cf-list)::-webkit-scrollbar-thumb {
+    background: var(--vm-sb-thumb);
+    border-radius: 2px;
+    border: 1px solid var(--vm-sb-track);
+  }
+}
+
+/* ─── Адаптивная компоновка панелей на экранах 1024–1280px (без наложений панели, линейки и инспектора) ─── */
+@media (max-width: 1280px) {
+  #vedmak-continent-curtain {
+    --vm-sidebar-w: 256px;
+    --vm-ruler-w: 300px;
+    --vm-inspector-w: 316px;
+  }
+  .vm-plan-pill {
+    max-width: min(460px, calc(100vw - var(--vm-left-offset) - 92px));
+  }
+  .vm-stage:has(.vm-ruler-card.show):has(.vm-inspector.show) .vm-plan-pill {
+    top: auto;
+    bottom: 54px;
+    left: 50%;
+    transform: translateX(-50%) translateY(10px);
+    max-width: calc(100vw - 40px);
+  }
+  .vm-stage:has(.vm-ruler-card.show):has(.vm-inspector.show) .vm-plan-pill.show {
+    transform: translateX(-50%) translateY(0);
+  }
+}
+@media (max-width: 1080px) {
+  #vedmak-continent-curtain {
+    --vm-sidebar-w: 236px;
+    --vm-ruler-w: 272px;
+    --vm-inspector-w: 288px;
+  }
 }

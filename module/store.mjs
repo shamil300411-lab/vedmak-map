@@ -43,6 +43,7 @@ export {
   getPartyPins, upsertPartyPin, deletePartyPin,
   isPlayerSketchesAllowed, setPlayerSketchesAllowed, canUserSketch,
   getVisibleSketches, addSketchStroke, deleteSketchStrokes, undoSketchStroke, clearSketches,
+  getProposedRoutes, proposeRoute, removeProposedRoute, approveProposedRoute,
   onCursorEvent, emitCursorMove, emitCursorLeave, emitMapPing, registerSocketHandler
 } from "./store-collab.mjs";
 
@@ -91,6 +92,7 @@ export async function upsertCustomPlace(place, mapId = DEFAULT_MAP_ID) {
     gmOnly: !!place.gmOnly,
     actorUuid: String(place.actorUuid ?? ""),
     sceneUuid: String(place.sceneUuid ?? ""),
+    sceneLevelId: String(place.sceneLevelId ?? ""),
     journalUuid: String(place.journalUuid ?? ""),
     customImg: String(place.customImg ?? ""),
     custom: true
@@ -360,6 +362,7 @@ export async function upsertHazard(hazard, mapId = DEFAULT_MAP_ID) {
     journalUuid: String(hazard.journalUuid ?? ""),
     monsterUuid: String(hazard.monsterUuid ?? ""),
     monsterCount: Math.max(1, Math.min(50, Number(hazard.monsterCount) || 1)),
+    contractId: String(hazard.contractId ?? ""),
     gmOnly: !!hazard.gmOnly
   };
   const idx = list.findIndex(x => x.id === id);
@@ -563,8 +566,10 @@ export function getPlannedRoute(mapId = DEFAULT_MAP_ID) {
 
 export async function setPlannedRoute(route, mapId = DEFAULT_MAP_ID) {
   assertGM("планирование общего пути");
+  const prev = getMapSlice("plannedRoute", mapId);
+  const proposals = Array.isArray(prev?.proposals) ? prev.proposals : [];
   if (!route || !Array.isArray(route.coords) || route.coords.length < 2) {
-    await setMapSlice("plannedRoute", null, mapId);
+    await setMapSlice("plannedRoute", proposals.length ? { proposals } : null, mapId);
     return null;
   }
   const entry = {
@@ -583,13 +588,16 @@ export async function setPlannedRoute(route, mapId = DEFAULT_MAP_ID) {
     toPlaceId: String(route.toPlaceId || ""),
     updatedAt: Date.now()
   };
+  if (proposals.length) entry.proposals = proposals;
   await setMapSlice("plannedRoute", entry, mapId);
   return entry;
 }
 
 export async function clearPlannedRoute(mapId = DEFAULT_MAP_ID) {
   assertGM("удаление плана пути");
-  await setMapSlice("plannedRoute", null, mapId);
+  const prev = getMapSlice("plannedRoute", mapId);
+  const proposals = Array.isArray(prev?.proposals) ? prev.proposals : [];
+  await setMapSlice("plannedRoute", proposals.length ? { proposals } : null, mapId);
   return true;
 }
 
@@ -647,7 +655,22 @@ export async function addFogRevealAlongPath(coords, radiusKm = null, stepKm = 85
 
   const circles = [...(cur.circles ?? [])];
   for (const [x, y] of samples) {
-    const dup = circles.some(c => c.action === "reveal" && haversineKm([x, y], [c.lng, c.lat]) < rKm * 0.45);
+    let lastHideIdx = -1;
+    for (let i = circles.length - 1; i >= 0; i--) {
+      const c = circles[i];
+      if (c.action === "hide" && haversineKm([x, y], [c.lng, c.lat]) <= Number(c.radiusKm || 120)) {
+        lastHideIdx = i;
+        break;
+      }
+    }
+    let dup = false;
+    for (let i = lastHideIdx + 1; i < circles.length; i++) {
+      const c = circles[i];
+      if (c.action === "reveal" && haversineKm([x, y], [c.lng, c.lat]) < rKm * 0.45) {
+        dup = true;
+        break;
+      }
+    }
     if (!dup) {
       circles.push({
         id: `fg_${foundry.utils.randomID(6)}`,

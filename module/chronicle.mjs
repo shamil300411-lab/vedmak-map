@@ -5,14 +5,18 @@
  *  - Полная изоляция gmOnly-записей от игроков.
  */
 
-import { DEFAULT_MAP_ID, isVisibleToUser, getViewPrefs } from "./store.mjs";
+import { DEFAULT_MAP_ID, isGM, isVisibleToUser, getViewPrefs, onStoreChange } from "./store.mjs";
 import { peekMapSlice } from "./store-core.mjs";
+import { isPointFoggedForUser } from "./fog.mjs";
 
 const EMPTY_FC = { type: "FeatureCollection", features: [] };
 
 export function getVisibleChronicle(mapId = DEFAULT_MAP_ID) {
+  const gm = isGM();
+  const fog = gm ? null : peekMapSlice("fog", mapId);
+  const tokens = (!gm && fog?.enabled && fog.autoParty !== false) ? peekMapSlice("tokens", mapId) : null;
   return peekMapSlice("chronicle", mapId)
-    .filter(isVisibleToUser)
+    .filter(ev => isVisibleToUser(ev) && (gm || !isPointFoggedForUser(Number(ev.lng), Number(ev.lat), mapId, fog, tokens)))
     .sort((a, b) => (a.worldTime ?? 0) - (b.worldTime ?? 0));
 }
 
@@ -66,6 +70,50 @@ export function addChronicleLayers(map) {
       "text-halo-width": 1.5
     }
   });
+
+  const unsub = onStoreChange(key => {
+    if ((key === "fog" || key === "tokens") && !isGM()) {
+      refreshChronicleLayer(map, map._vmMapId || DEFAULT_MAP_ID);
+    }
+  });
+  map.once("remove", unsub);
+}
+
+/** Разбить нить летописи на видимые игроку участки (скрывая отрезки, проходящие под туманом войны). */
+function buildVisibleTrailFeatures(coords, mapId) {
+  if (coords.length < 2) return [];
+  const gm = isGM();
+  const fog = gm ? null : peekMapSlice("fog", mapId);
+  if (gm || !fog?.enabled) {
+    return [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: coords } }];
+  }
+  const tokens = fog.autoParty !== false ? peekMapSlice("tokens", mapId) : null;
+  const segmentHidden = (a, b) => {
+    for (const t of [0.25, 0.5, 0.75]) {
+      const lng = a[0] + (b[0] - a[0]) * t;
+      const lat = a[1] + (b[1] - a[1]) * t;
+      if (isPointFoggedForUser(lng, lat, mapId, fog, tokens)) return true;
+    }
+    return false;
+  };
+  const features = [];
+  let cur = [coords[0]];
+  for (let i = 1; i < coords.length; i++) {
+    const a = coords[i - 1];
+    const b = coords[i];
+    if (segmentHidden(a, b)) {
+      if (cur.length >= 2) {
+        features.push({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: cur } });
+      }
+      cur = [b];
+    } else {
+      cur.push(b);
+    }
+  }
+  if (cur.length >= 2) {
+    features.push({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: cur } });
+  }
+  return features;
 }
 
 export function refreshChronicleLayer(map, mapId = DEFAULT_MAP_ID) {
@@ -91,9 +139,8 @@ export function refreshChronicleLayer(map, mapId = DEFAULT_MAP_ID) {
   } : EMPTY_FC;
 
   const trailCoords = showTrail ? list.filter(ev => ev.showInTrail !== false).map(ev => [Number(ev.lng), Number(ev.lat)]) : [];
-  const trail = trailCoords.length >= 2
-    ? { type: "FeatureCollection", features: [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: trailCoords } }] }
-    : EMPTY_FC;
+  const trailFeatures = showTrail ? buildVisibleTrailFeatures(trailCoords, mapId) : [];
+  const trail = trailFeatures.length ? { type: "FeatureCollection", features: trailFeatures } : EMPTY_FC;
 
   map.getSource("vm-src-chronicle-pts").setData(pts);
   map.getSource("vm-src-chronicle-trail").setData(trail);
@@ -103,6 +150,6 @@ export function refreshChronicleLayer(map, mapId = DEFAULT_MAP_ID) {
     if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", hasPts ? "visible" : "none");
   }
   if (map.getLayer("vm-chronicle-trail")) {
-    map.setLayoutProperty("vm-chronicle-trail", "visibility", (showTrail && trailCoords.length >= 2) ? "visible" : "none");
+    map.setLayoutProperty("vm-chronicle-trail", "visibility", (showTrail && trailFeatures.length > 0) ? "visible" : "none");
   }
 }

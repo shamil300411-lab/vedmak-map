@@ -63,9 +63,8 @@ function inPresetFog(preset, lng, lat, mapId = DEFAULT_MAP_ID) {
   return false;
 }
 
-/** Скрыта ли точка [lng, lat] туманом войны для текущего пользователя (для игроков скрывает метки под туманом). */
-export function isPointFoggedForUser(lng, lat, mapId = DEFAULT_MAP_ID, preFog = null, preTokens = null) {
-  if (isGM()) return false;
+/** Скрыта ли точка [lng, lat] туманом войны глазами игрока (без скидки на isGM — для защиты от спойлеров). */
+export function isPointFoggedForPlayers(lng, lat, mapId = DEFAULT_MAP_ID, preFog = null, preTokens = null) {
   const st = preFog || peekMapSlice("fog", mapId);
   if (!st?.enabled) return false;
 
@@ -90,6 +89,12 @@ export function isPointFoggedForUser(lng, lat, mapId = DEFAULT_MAP_ID, preFog = 
     }
   }
   return fogged;
+}
+
+/** Скрыта ли точка [lng, lat] туманом войны для текущего пользователя (для игроков скрывает метки под туманом). */
+export function isPointFoggedForUser(lng, lat, mapId = DEFAULT_MAP_ID, preFog = null, preTokens = null) {
+  if (isGM()) return false;
+  return isPointFoggedForPlayers(lng, lat, mapId, preFog, preTokens);
 }
 
 function ensureFogCanvas(map) {

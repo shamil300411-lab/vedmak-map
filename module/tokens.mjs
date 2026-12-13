@@ -416,18 +416,19 @@ export function refreshTokensLayer(map, ctx) {
     const kind = isGroup ? "group" : (actor?.type || tok.kind || "character");
     const canDrag = canUserMoveToken(tok, game.user);
 
+    const canObserve = a => !!a && (isGM() || !!a.testUserPermission?.(game.user, CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER));
     let soldiers = 0;
     let besieging = false;
     let showTroops = false;
     if (isGroup) {
       for (const m of resolvedMembers) {
-        if (m.actor?.type === "unit") {
+        if (m.actor?.type === "unit" && canObserve(m.actor)) {
           showTroops = true;
           soldiers += Number(m.actor.system?.soldiers) || 0;
           if (m.actor.system?.besieging) besieging = true;
         }
       }
-    } else if (kind === "unit" && actor?.type === "unit") {
+    } else if (kind === "unit" && actor?.type === "unit" && canObserve(actor)) {
       showTroops = true;
       soldiers = Number(actor.system?.soldiers) || 0;
       besieging = !!actor.system?.besieging;

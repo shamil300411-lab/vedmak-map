@@ -27,9 +27,11 @@ export function installTokens(ins) {
     ins.current = { type: "token", id: freshTok.id };
     const tokRealm = findRealmAtPoint(Number(freshTok.lng), Number(freshTok.lat));
 
+    const canObserveActor = a => !!a && (isGM() || !!a.testUserPermission?.(game.user, CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER));
+
     if (freshTok.isGroup) {
       const members = resolveGroupMembers(freshTok);
-      const unitActors = members.map(m => m.actor).filter(a => a?.type === "unit");
+      const unitActors = members.map(m => m.actor).filter(a => a?.type === "unit" && canObserveActor(a));
       const totalSoldiers = unitActors.reduce((s, a) => s + (Number(a.system?.soldiers) || 0), 0);
       const hasChar = members.some(m => m.kind === "character");
       const kindLabels = { character: "Персонаж", monster: "Чудовище", unit: "Войско", settlement: "Поселение", loot: "Обоз / лавка" };
@@ -49,7 +51,7 @@ export function installTokens(ins) {
               <span class="vm-badge"><i class="fa-solid fa-users"></i> Группа (${members.length})</span>
               ${tokRealm ? `<span class="vm-badge">${escHtml(tokRealm.ru)}</span>` : ""}
               ${freshTok.party ? `<span class="vm-badge" style="border-color:#b8432c;color:#f3bfb1">Отряд игроков</span>` : ""}
-              ${totalSoldiers ? `<span class="vm-badge">Воинов: ${totalSoldiers}</span>` : ""}
+              ${unitActors.length && totalSoldiers ? `<span class="vm-badge">Воинов: ${totalSoldiers}</span>` : ""}
               ${freshTok.gmOnly ? `<span class="vm-badge gm">Только ведущему</span>` : ""}
             </div>
           </div>
@@ -57,26 +59,29 @@ export function installTokens(ins) {
         </div>
         <div class="vm-ins-body">
           <div class="vm-section">
-            <div class="vm-section-title" style="display:flex;justify-content:space-between;align-items:center">
+            <div class="vm-section-title">
               <span>Участники группы (${members.length})</span>
               ${isGM() ? `<button type="button" class="vm-btn vm-btn-xs gold" data-grp-add><i class="fa-solid fa-user-plus"></i> Добавить</button>` : ""}
             </div>
             <div class="vm-grp-roster">
-              ${members.map((m, idx) => `
+              ${members.map((m, idx) => {
+                const canSee = canObserveActor(m.actor);
+                return `
                 <div class="vm-grp-row" data-member-id="${escHtml(m.id)}">
                   <img class="vm-grp-ava" src="${escHtml(m.img)}" alt="">
                   <div class="vm-grp-info">
                     <b>${escHtml(m.name)}${m.gmOnly ? ` <i class="fa-solid fa-eye-slash" title="Скрыт от игроков" style="font-size:10px;opacity:.7"></i>` : ""}</b>
-                    <small>${escHtml(kindLabels[m.kind] || m.kind)}${m.actor?.type === "unit" ? ` · ${m.actor.system?.soldiers ?? 0} бойцов` : ""}</small>
+                    <small>${escHtml(kindLabels[m.kind] || m.kind)}${m.actor?.type === "unit" && canSee ? ` · ${m.actor.system?.soldiers ?? 0} бойцов` : ""}</small>
                   </div>
                   <div class="vm-grp-row-acts">
-                    ${m.actor ? `<button type="button" class="vm-btn icon-only vm-btn-xs" data-mem-open="${escHtml(m.id)}" title="Открыть лист актёра"><i class="fa-solid fa-id-card"></i></button>` : ""}
+                    ${canSee ? `<button type="button" class="vm-btn icon-only vm-btn-xs" data-mem-open="${escHtml(m.id)}" title="Открыть лист актёра"><i class="fa-solid fa-id-card"></i></button>` : ""}
                     ${isGM() && idx > 0 ? `<button type="button" class="vm-btn icon-only vm-btn-xs" data-mem-lead="${escHtml(m.id)}" title="Сделать первым (на передний план)"><i class="fa-solid fa-crown"></i></button>` : ""}
                     ${isGM() ? `<button type="button" class="vm-btn icon-only vm-btn-xs" data-mem-detach="${escHtml(m.id)}" title="Вывести участника из группы на карту"><i class="fa-solid fa-arrow-right-from-bracket"></i></button>` : ""}
                     ${isGM() ? `<button type="button" class="vm-btn danger icon-only vm-btn-xs" data-mem-del="${escHtml(m.id)}" title="Удалить участника"><i class="fa-solid fa-xmark"></i></button>` : ""}
                   </div>
                 </div>
-              `).join("")}
+              `;
+              }).join("")}
             </div>
           </div>
 
@@ -102,7 +107,7 @@ export function installTokens(ins) {
       for (const btn of inspectorEl.querySelectorAll("[data-mem-open]")) {
         btn.onclick = () => {
           const m = members.find(x => x.id === btn.dataset.memOpen);
-          m?.actor?.sheet?.render({ force: true });
+          if (m && canObserveActor(m.actor)) m.actor.sheet?.render({ force: true });
         };
       }
       for (const btn of inspectorEl.querySelectorAll("[data-mem-lead]")) {
@@ -209,7 +214,7 @@ export function installTokens(ins) {
     const otherTokens = getMapSlice("tokens", mapId).filter(t => t.id !== freshTok.id);
 
     // MAP-3: численность, казну и прочие цифры чужого войска или владения игрок без прав OBSERVER не видит.
-    const canSeeActor = !!actor && (isGM() || actor.testUserPermission?.(game.user, "OBSERVER") !== false);
+    const canSeeActor = canObserveActor(actor);
     let extraSection = "";
     if (actor?.type === "unit" && canSeeActor) {
       const s = actor.system ?? {};
@@ -587,7 +592,7 @@ export function installTokens(ins) {
         };
         const enabled = !!root.querySelector('[name="enabled"]').checked;
         const pts = ["wp0", "wp1", "wp2"].map(n => resolveWp(root.querySelector(`[name="${n}"]`)?.value)).filter(Boolean);
-        if (!enabled || pts.length < 2) {
+        if (pts.length < 2) {
           await setTokenPatrol(tok.id, null, mapId);
           done();
           const fresh = getMapSlice("tokens", mapId).find(t => t.id === tok.id);
@@ -596,14 +601,19 @@ export function installTokens(ins) {
           return;
         }
         const saved = await setTokenPatrol(tok.id, {
-          enabled: true,
+          ...(cur || {}),
+          enabled,
           speedKmDay: Number(root.querySelector('[name="speed"]')?.value) || 28,
           mode: root.querySelector('[name="mode"]')?.value || "bounce",
           points: pts
         }, mapId);
         done();
         if (saved) showToken(saved);
-        ui.notifications?.info?.(`Маршрут патруля для «${tok.name}» сохранён (${pts.length} точки).`);
+        ui.notifications?.info?.(
+          enabled
+            ? `Маршрут патруля для «${tok.name}» сохранён (${pts.length} точки).`
+            : `Патруль «${tok.name}» приостановлен (точки маршрута сохранены).`
+        );
       };
     });
   }

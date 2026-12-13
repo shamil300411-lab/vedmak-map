@@ -1128,7 +1128,8 @@ export function createWeatherFxController(map, stageEl, ctx) {
     }
 
     const showRoads = prefs.showRoads !== false ? 1 : 0;
-    const rSig = `${mapId}:${cachedRivers.length}:${cachedBridges.length}:${showRoads}:${cachedRivers.reduce((a, r) => a + (r.coords?.length || 0), 0)}`;
+    const wayRev = `${getStoreRevision("roadsOverrides")},${getStoreRevision("customRoads")},${getStoreRevision("riversOverrides")},${getStoreRevision("customRivers")}`;
+    const rSig = `${mapId}:${wayRev}:${cachedRivers.length}:${cachedBridges.length}:${showRoads}:${cachedRivers.reduce((a, r) => a + (r.coords?.length || 0), 0)}`;
     if (rSig !== lastRiverSig) {
       lastRiverSig = rSig;
       riverDirty = true;

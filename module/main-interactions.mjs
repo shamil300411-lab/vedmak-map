@@ -21,6 +21,13 @@ import {
   getPartyMapPosition, movePartyTokensWithRealm, clearTokenSelection, hasTokenSelection, wasRecentMarqueeSelection
 } from "./tokens.mjs";
 import { sampleElevation } from "./elevation.mjs";
+import { isPointFoggedForUser } from "./fog.mjs";
+
+const AMBUSH_BIOME_LABELS = {
+  road: "Тракт / Застава",
+  ruins: "Руины / Кладбище / Склеп",
+  tavern: "Таверна / Постоялый двор / Город"
+};
 
 function canOpenMapHunt() {
   if (typeof game.vedmak?.continent?.openMapHuntDialog !== "function") return false;
@@ -163,6 +170,12 @@ export function bindHoverTooltips(m, host) {
     lastTs = now;
 
     const activeMapId = host.getMapId();
+    const gm = isGM();
+    if (!gm && isPointFoggedForUser(e.lngLat.lng, e.lngLat.lat, activeMapId)) {
+      setPointer(false);
+      if (lastId) { lastId = ""; host.hideHoverTip(); }
+      return;
+    }
     // ОДИН объединённый запрос только по видимым слоям (дороги и реки проверяются в чистом JS за ~0.05 мс без WebGL-опроса!)
     const hits = safeQueryFeatures(m, e.point, allHoverIds);
     if (hits.length > 0) {
@@ -274,16 +287,19 @@ export function bindContextMenu(m, host) {
     const activeMapId = host.getMapId();
     const { lng, lat } = e.lngLat;
     const gm = isGM();
+    const fogged = !gm && isPointFoggedForUser(lng, lat, activeMapId);
     const party = getPartyMapPosition(activeMapId, { includeRealm: false });
-    const hitPlace = safeQueryFeatures(m, e.point, PLACE_INTERACTIVE_LAYERS)[0];
+    const hitPlace = !fogged ? safeQueryFeatures(m, e.point, PLACE_INTERACTIVE_LAYERS)[0] : null;
     const targetPlace = hitPlace ? getPlaceById(hitPlace.properties.id, activeMapId) : null;
     const kmPx = (156.54 * Math.max(0.3, Math.cos((lat * Math.PI) / 180))) / (2 ** m.getZoom());
     const wayTolKm = Math.max(1.2, Math.min(34, kmPx * 8.5));
-    const hitRoadRaw = !targetPlace ? findRoadAtPoint(lng, lat, activeMapId, wayTolKm) : null;
+    const hitRoadRaw = (!fogged && !targetPlace) ? findRoadAtPoint(lng, lat, activeMapId, wayTolKm) : null;
     const targetRoad = hitRoadRaw ? (getRoadGroupById(hitRoadRaw.baseId || hitRoadRaw.id, activeMapId) || hitRoadRaw) : null;
-    const targetRiver = !targetPlace && !targetRoad ? findRiverAtPoint(lng, lat, activeMapId, wayTolKm, m.getZoom()) : null;
-    const realm = findRealmAtPoint(lng, lat, activeMapId);
-    const headerTitle = targetPlace?.ru || targetRoad?.ru || targetRiver?.ru || realm?.ru || "Открытые земли";
+    const targetRiver = (!fogged && !targetPlace && !targetRoad) ? findRiverAtPoint(lng, lat, activeMapId, wayTolKm, m.getZoom()) : null;
+    const realm = !fogged ? findRealmAtPoint(lng, lat, activeMapId) : null;
+    const headerTitle = fogged
+      ? "Неизведанные земли"
+      : (targetPlace?.ru || targetRoad?.ru || targetRiver?.ru || realm?.ru || "Открытые земли");
 
     const ctxWayHtml = gm && targetRoad ? `
       <div class="vm-ctx-sep"></div>
@@ -295,7 +311,7 @@ export function bindContextMenu(m, host) {
       <button type="button" class="vm-ctx-item" data-ctx="inspect-river"><i class="fa-solid fa-water"></i><span>Править / удалить реку</span></button>
     ` : "");
 
-    const ctxElev = activeMapId === DEFAULT_MAP_ID ? sampleElevation(lng, lat) : null;
+    const ctxElev = (!fogged && activeMapId === DEFAULT_MAP_ID) ? sampleElevation(lng, lat) : null;
     ctxMenuEl.innerHTML = `
       <div class="vm-ctx-head">
         <b>${escHtml(headerTitle)}</b>
@@ -313,11 +329,18 @@ export function bindContextMenu(m, host) {
         <div class="vm-ctx-sep"></div>
         <button type="button" class="vm-ctx-item" data-ctx="party-pin"><i class="fa-solid fa-map-pin"></i><span>Поставить метку партии</span></button>
         <button type="button" class="vm-ctx-item" data-ctx="personal-pin"><i class="fa-solid fa-thumbtack"></i><span>Поставить личную метку</span></button>
-        ${canOpenMapHunt() ? `<button type="button" class="vm-ctx-item gold" data-ctx="hunt"><i class="fa-solid fa-paw"></i><span>Охота / Рыбалка здесь</span></button>` : ""}
+        ${!fogged && canOpenMapHunt() ? `<button type="button" class="vm-ctx-item gold" data-ctx="hunt"><i class="fa-solid fa-paw"></i><span>Охота / Рыбалка здесь</span></button>` : ""}
         ${gm ? `
           <div class="vm-ctx-sep"></div>
           <button type="button" class="vm-ctx-item gold" data-ctx="encounter"><i class="fa-solid fa-dice-d20"></i><span>Бросить дорожную встречу здесь</span></button>
-          ${game.vedmak?.continent?.openBiomeAmbushScene ? `<button type="button" class="vm-ctx-item gold" data-ctx="ambush-scene"><i class="fa-solid fa-khanda"></i><span>Сцена засады здесь (по биому)</span></button>` : ""}
+          ${game.vedmak?.continent?.openBiomeAmbushScene ? (() => {
+            const bKey = targetRoad ? "road" : (game.vedmak?.continent?.detectContinentBiome?.(lng, lat, targetPlace?.realm || realm?.id || "") || "forest");
+            const bLbl = game.vedmak?.continent?.CONTINENT_BIOMES?.[bKey]?.label
+              || game.vedmak?.continent?.AMBUSH_BIOMES?.[bKey]?.label
+              || AMBUSH_BIOME_LABELS[bKey]
+              || "";
+            return `<button type="button" class="vm-ctx-item gold" data-ctx="ambush-scene"><i class="fa-solid fa-khanda"></i><span>Засада здесь${bLbl ? ` · ${escHtml(bLbl)}` : ""}</span></button>`;
+          })() : ""}
           <button type="button" class="vm-ctx-item" data-ctx="add-place"><i class="fa-solid fa-chess-rook"></i><span>Новое поселение здесь</span></button>
           <button type="button" class="vm-ctx-item" data-ctx="add-hazard"><i class="fa-solid fa-radiation"></i><span>Новый очаг угрозы здесь</span></button>
           <button type="button" class="vm-ctx-item" data-ctx="add-chronicle"><i class="fa-solid fa-feather-pointed"></i><span>Запись летописи здесь</span></button>
@@ -328,9 +351,11 @@ export function bindContextMenu(m, host) {
 
     const sw = stageEl.clientWidth || window.innerWidth;
     const sh = stageEl.clientHeight || window.innerHeight;
-    ctxMenuEl.style.left = `${Math.min(sw - 268, Math.max(10, Math.round(e.point.x)))}px`;
-    ctxMenuEl.style.top = `${Math.min(sh - 360, Math.max(10, Math.round(e.point.y)))}px`;
     ctxMenuEl.classList.add("show");
+    const mw = ctxMenuEl.offsetWidth || 268;
+    const mh = ctxMenuEl.offsetHeight || 360;
+    ctxMenuEl.style.left = `${Math.max(10, Math.min(sw - mw - 10, Math.round(e.point.x)))}px`;
+    ctxMenuEl.style.top = `${Math.max(10, Math.min(sh - mh - 10, Math.round(e.point.y)))}px`;
 
     for (const btn of ctxMenuEl.querySelectorAll("[data-ctx]")) {
       btn.onclick = async () => {
@@ -371,13 +396,13 @@ export function bindContextMenu(m, host) {
         else if (act === "ambush-scene") {
           const realmId = targetPlace?.realm || realm?.id || "";
           const biomeKey = targetRoad ? "road" : (game.vedmak?.continent?.detectContinentBiome?.(lng, lat, realmId) || "forest");
-          await game.vedmak?.continent?.openBiomeAmbushScene?.({
+          const scene = await game.vedmak?.continent?.openBiomeAmbushScene?.({
             biomeKey,
             realmName: realm?.ru || headerTitle,
             pullParty: true,
             openBuilder: true
           });
-          host.closeCurtain?.();
+          if (scene) host.closeCurtain?.();
         }
         else if (act === "add-place") inspector?.openPlaceModal?.({ lng, lat, personal: false });
         else if (act === "add-hazard") inspector?.openHazardModal?.({ lng, lat });
@@ -470,6 +495,14 @@ export function bindMapClickHandler(m, host) {
     // 2. Активная линейка — добавляем точку
     if (ruler?.isActive()) {
       ruler.addPoint(lng, lat);
+      return;
+    }
+
+    // Не раскрываем игроку скрытые под туманом войны объекты (кроме его собственной личной метки)
+    if (!isGM() && isPointFoggedForUser(lng, lat, activeMapId)) {
+      const hitPersonal = safeQueryFeatures(m, e.point, PLACE_INTERACTIVE_LAYERS)[0];
+      const personalPlace = hitPersonal ? getPlaceById(hitPersonal.properties.id, activeMapId) : null;
+      if (personalPlace?.personal) inspector.showPlace(personalPlace);
       return;
     }
 

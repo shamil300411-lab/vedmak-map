@@ -19,6 +19,38 @@ function canOpenMapHunt() {
   try { return Boolean(game.settings?.get?.("vedmak", "huntersPath")); } catch { return false; }
 }
 
+function collectRegionalWantedHtml(realmId) {
+  if (!realmId) return "";
+  let enabled = false;
+  try { enabled = Boolean(game.settings?.get?.("vedmak", "wantedHeat")); } catch { return ""; }
+  if (!enabled) return "";
+  const wantedKey = game.vedmak?.continent?.wantedRegionForRealm?.(realmId) ?? "";
+  if (!wantedKey) return "";
+  const regLabel = game.vedmak?.continent?.wantedRegionLabel?.(wantedKey) || wantedKey;
+  const gm = isGM();
+  const hits = [];
+  for (const a of game.actors ?? []) {
+    if (a.type !== "character" || !a.hasPlayerOwner) continue;
+    if (!gm && !a.isOwner) continue;
+    const raw = Number(a.system?.wanted?.[wantedKey]?.heat ?? 0);
+    const heat = Math.max(0, Math.min(5, Math.round(raw * 2) / 2));
+    if (heat >= 0.5) hits.push({ id: a.id, name: a.name, heat, level: Math.floor(heat) });
+  }
+  if (!hits.length) return "";
+  hits.sort((a, b) => b.heat - a.heat || a.name.localeCompare(b.name, "ru"));
+  return `
+    <div class="vm-section">
+      <div class="vm-section-title">
+        <span>Розыск в юрисдикции (${escHtml(regLabel)})</span>
+        <button type="button" class="vm-btn vm-btn-xs gold" data-act-wanted-region="${escHtml(wantedKey)}" title="Открыть окно «Розыск» по этому региону"><i class="fa-solid fa-fire"></i> Розыск</button>
+      </div>
+      <div class="vm-rep-pills">
+        ${hits.map(h => `<span class="vm-rep-pill ${h.level >= 3 ? "t-bad" : h.level >= 1 ? "t-warn" : "t-neu"}">${escHtml(h.name)}: <b>Ур. ${h.level} (${h.heat})</b></span>`).join("")}
+      </div>
+    </div>
+  `;
+}
+
 function canOpenBankForPlace(place) {
   if (!place || place.personal || place.partyPin || place.naval || NAVAL_STAMPS.has(place.stamp)) return false;
   if (typeof game.vedmak?.bank?.open !== "function") return false;
@@ -126,6 +158,7 @@ export function installPlaces(ins) {
       const cList = game.settings.get("vedmak", "contracts")?.list ?? [];
       for (const c of cList) {
         if (c.status === "done" || c.status === "failed") continue;
+        if (!gm && c.visible === false) continue;
         if (matchPlaceText(c.location) || matchPlaceText(c.title) || matchPlaceText(c.summary)) {
           dossierContracts.push({ id: c.id, title: c.title || "Заказ", reward: c.reward || "" });
         }
@@ -187,6 +220,11 @@ export function installPlaces(ins) {
 
     const canEdit = isGM() || place.personal || (place.partyPin && (!place.authorId || place.authorId === game.user?.id));
 
+    const wantedRealm = !place.personal
+      ? (place.realm || findRealmAtPoint(Number(place.lng), Number(place.lat), mapId))
+      : null;
+    const regionalWantedHtml = wantedRealm ? collectRegionalWantedHtml(wantedRealm) : "";
+
     inspectorEl.innerHTML = `
       <div class="vm-ins-head">
         <div class="vm-ins-thumb">${renderStampVisual(place.stamp, place.customImg)}</div>
@@ -202,6 +240,7 @@ export function installPlaces(ins) {
       </div>
       <div class="vm-ins-body">
         ${place.desc ? `<div class="vm-ins-parch"><div class="vm-ins-parch-cap">Описание</div><p class="vm-ins-parch-txt">${escHtml(place.desc)}</p></div>` : ""}
+        ${regionalWantedHtml}
         ${isGM() && place.gmNotes ? `<div class="vm-section"><div class="vm-section-title">Секреты ведущего</div><div class="vm-gm-secret">${escHtml(place.gmNotes)}</div></div>` : ""}
         ${settlementHtml}
         ${dossierHtml}
@@ -252,6 +291,11 @@ export function installPlaces(ins) {
     inspectorEl.classList.add("show");
 
     inspectorEl.querySelector("[data-ins-close]").onclick = closeInspector;
+    inspectorEl.querySelector("[data-act-wanted-region]")?.addEventListener("click", ev => {
+      const reg = ev.currentTarget.dataset.actWantedRegion;
+      game.vedmak?.contracts?.open?.({ tab: "wanted", region: reg });
+      ctx.closeCurtain?.();
+    });
     inspectorEl.querySelector("[data-act-open-actor]")?.addEventListener("click", () => linkedActor?.sheet?.render({ force: true }));
     inspectorEl.querySelector("[data-act-council]")?.addEventListener("click", () => game.vedmak?.council?.open?.());
     inspectorEl.querySelector("[data-act-week]")?.addEventListener("click", async () => {

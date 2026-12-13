@@ -6,16 +6,18 @@
  */
 
 import {
-  DEFAULT_MAP_ID, isGM, isVisibleToUser, getMapSlice, haversineKm, pathLengthKm,
+  DEFAULT_MAP_ID, isGM, assertGM, isVisibleToUser, getMapSlice, haversineKm, pathLengthKm,
   getViewPrefs, travelSeasonMultiplier, advanceVedmakDays,
   addFogRevealAlongPath, upsertChronicle, vedmakDate, escHtml,
   getTravelTrail, addTravelTrailSegment, clearTravelTrail,
-  getPlannedRoute, setPlannedRoute, clearPlannedRoute
+  getPlannedRoute, setPlannedRoute, clearPlannedRoute,
+  getProposedRoutes, proposeRoute, removeProposedRoute, approveProposedRoute
 } from "./store.mjs";
 import { getAllVisiblePlaces } from "./places.mjs";
-import { getActiveFrontlineGeoJSON, findRealmAtPoint } from "./realms.mjs";
+import { getActiveFrontlineGeoJSON, findRealmAtPoint, loadRealmsAssets } from "./realms.mjs";
 import { findRoute } from "./roads.mjs";
 import { getVisibleHazards } from "./hazards.mjs";
+import { isPointFoggedForPlayers } from "./fog.mjs";
 import {
   getPartyMapPosition, animatePartyTokensAlongPath, animateTokensAlongPath,
   movePartyTokensWithRealm, moveTokenWithRealm
@@ -47,10 +49,11 @@ function segCrosses(a, b, c, d) {
   return ccw(a, c, d) !== ccw(b, c, d) && ccw(a, b, c) !== ccw(a, b, d);
 }
 
-/** Проверяет, пересекает ли ломаная coords активную линию фронта и какие очаги угроз задевает. */
-function analyzeRouteWarnings(coords, mapId) {
-  const warnings = [];
-  if (!coords || coords.length < 2) return warnings;
+/** Проверяет, пересекает ли ломаная coords активную линию фронта и какие очаги угроз задевает (с разделением на открытые и тайные/в тумане). */
+function analyzeRouteWarningsDetailed(coords, mapId) {
+  const publicWarnings = [];
+  const secretWarnings = [];
+  if (!coords || coords.length < 2) return { publicWarnings, secretWarnings, allWarnings: [] };
 
   // 1. Линия фронта
   const front = getActiveFrontlineGeoJSON(mapId);
@@ -71,10 +74,10 @@ function analyzeRouteWarnings(coords, mapId) {
     }
   }
   if (crossesFront) {
-    warnings.push("Маршрут пересекает линию фронта Третьей Северной войны!");
+    publicWarnings.push("Маршрут пересекает линию фронта Третьей Северной войны!");
   }
 
-  // 2. Видимые зоны угроз (игрокам НЕ утекают скрытые gmOnly-очаги!)
+  // 2. Видимые зоны угроз (игрокам НЕ утекают скрытые gmOnly и затуманенные очаги!)
   const hazards = getVisibleHazards(mapId);
   for (const h of hazards) {
     const center = [h.lng, h.lat];
@@ -86,9 +89,19 @@ function analyzeRouteWarnings(coords, mapId) {
         if (haversineKm(mid, center) <= h.radiusKm) { hit = true; break; }
       }
     }
-    if (hit) warnings.push(`Опасная зона: ${h.name} (${h.threat})`);
+    if (hit) {
+      const text = `Опасная зона: ${h.name} (${h.threat})`;
+      const isSecret = !!h.gmOnly || isPointFoggedForPlayers(Number(h.lng), Number(h.lat), mapId);
+      if (isSecret) secretWarnings.push(text);
+      else publicWarnings.push(text);
+    }
   }
-  return warnings;
+  return { publicWarnings, secretWarnings, allWarnings: [...publicWarnings, ...secretWarnings] };
+}
+
+/** Проверяет, пересекает ли ломаная coords активную линию фронта и какие очаги угроз задевает. */
+function analyzeRouteWarnings(coords, mapId) {
+  return analyzeRouteWarningsDetailed(coords, mapId).allWarnings;
 }
 
 /** Находит первую точку пересечения маршрута с линией фронта или входом в зону угрозы. */
@@ -129,6 +142,7 @@ function findFirstThreatStop(coords, mapId) {
         const stopPt = haversineKm(mid, center) <= h.radiusKm ? mid : b;
         return {
           kind: "hazard",
+          hazard: h,
           reason: `Очаг угрозы: ${h.name}`,
           point: stopPt,
           prefix: [...coords.slice(0, i), stopPt],
@@ -287,6 +301,68 @@ export function addRulerLayers(map) {
     }
   });
 
+  map.addSource("vm-src-proposed-routes", { type: "geojson", data: EMPTY_FC, maxzoom: 10 });
+  map.addLayer({
+    id: "vm-proposed-casing",
+    type: "line",
+    source: "vm-src-proposed-routes",
+    filter: ["==", ["geometry-type"], "LineString"],
+    layout: { visibility: "none", "line-cap": "round", "line-join": "round" },
+    paint: {
+      "line-color": "rgba(18, 12, 8, 0.82)",
+      "line-width": ["interpolate", ["linear"], ["zoom"], 4, 4.6, 8, 7.2, 10, 9.2],
+      "line-blur": 0.7
+    }
+  });
+  map.addLayer({
+    id: "vm-proposed-line",
+    type: "line",
+    source: "vm-src-proposed-routes",
+    filter: ["==", ["geometry-type"], "LineString"],
+    layout: { visibility: "none", "line-cap": "round", "line-join": "round" },
+    paint: {
+      "line-color": "#e6a654",
+      "line-width": ["interpolate", ["linear"], ["zoom"], 4, 2.2, 8, 3.4, 10, 4.4],
+      "line-dasharray": [1.5, 2.0],
+      "line-opacity": 0.94
+    }
+  });
+  map.addLayer({
+    id: "vm-proposed-pts",
+    type: "circle",
+    source: "vm-src-proposed-routes",
+    filter: ["==", ["geometry-type"], "Point"],
+    layout: { visibility: "none" },
+    paint: {
+      "circle-radius": ["match", ["get", "role"], "end", 5.2, 4.4],
+      "circle-color": ["match", ["get", "role"], "end", "#f4c878", "#e6a654"],
+      "circle-stroke-color": "#14100b",
+      "circle-stroke-width": 1.8
+    }
+  });
+  map.addLayer({
+    id: "vm-proposed-label",
+    type: "symbol",
+    source: "vm-src-proposed-routes",
+    filter: ["==", ["geometry-type"], "LineString"],
+    minzoom: 4.5,
+    layout: {
+      visibility: "none",
+      "symbol-placement": "line",
+      "symbol-spacing": 340,
+      "text-field": ["get", "lineLabel"],
+      "text-font": ["Witcher Serif Italic"],
+      "text-size": ["interpolate", ["linear"], ["zoom"], 4.5, 10.0, 7.5, 12.4],
+      "text-offset": [0, -0.95],
+      "text-max-angle": 40
+    },
+    paint: {
+      "text-color": "#f7dba2",
+      "text-halo-color": "rgba(14, 10, 6, 0.94)",
+      "text-halo-width": 1.5
+    }
+  });
+
   map.addSource("vm-src-ruler", { type: "geojson", data: EMPTY_FC, maxzoom: 10 });
 
   map.addLayer({
@@ -382,8 +458,50 @@ function computeDayWaypoints(coords, kmPerDay) {
 }
 
 const PLAN_LAYERS = ["vm-plan-casing", "vm-plan-line", "vm-plan-camps", "vm-plan-camp-labels", "vm-plan-line-label"];
+const PROPOSED_LAYERS = ["vm-proposed-casing", "vm-proposed-line", "vm-proposed-pts", "vm-proposed-label"];
+
+export function refreshProposedRoutesLayer(map, mapId = DEFAULT_MAP_ID) {
+  const src = map?.getSource?.("vm-src-proposed-routes");
+  if (!src) return;
+  const show = getViewPrefs().showPlannedRoute !== false;
+  const list = show ? getProposedRoutes(mapId) : [];
+  if (!list.length) {
+    src.setData(EMPTY_FC);
+    for (const lid of PROPOSED_LAYERS) {
+      if (map.getLayer(lid)) map.setLayoutProperty(lid, "visibility", "none");
+    }
+    return;
+  }
+  const features = [];
+  for (const p of list) {
+    const title = (p.from && p.to) ? `${p.from} → ${p.to}` : (p.to || p.from || "Предложенный путь");
+    const lineLabel = `Предложение (${p.authorName || "Игрок"}): ${title} · ${p.km} км`;
+    features.push(
+      {
+        type: "Feature",
+        properties: { id: p.id, authorName: p.authorName || "", lineLabel },
+        geometry: { type: "LineString", coordinates: p.coords }
+      },
+      {
+        type: "Feature",
+        properties: { id: p.id, role: "start" },
+        geometry: { type: "Point", coordinates: p.coords[0] }
+      },
+      {
+        type: "Feature",
+        properties: { id: p.id, role: "end" },
+        geometry: { type: "Point", coordinates: p.coords[p.coords.length - 1] }
+      }
+    );
+  }
+  src.setData({ type: "FeatureCollection", features });
+  for (const lid of PROPOSED_LAYERS) {
+    if (map.getLayer(lid)) map.setLayoutProperty(lid, "visibility", "visible");
+  }
+}
 
 export function refreshPlannedRouteLayer(map, mapId = DEFAULT_MAP_ID) {
+  refreshProposedRoutesLayer(map, mapId);
   const src = map?.getSource?.("vm-src-planned-route");
   if (!src) return;
   const show = getViewPrefs().showPlannedRoute !== false;
@@ -431,11 +549,10 @@ export function refreshPlannedRouteLayer(map, mapId = DEFAULT_MAP_ID) {
   }
 }
 
-export function framePlannedRoute(map, mapId = DEFAULT_MAP_ID) {
-  const plan = getPlannedRoute(mapId);
-  if (!map || !plan?.coords?.length) return false;
+function fitCoordsOnMap(map, coords) {
+  if (!map || !Array.isArray(coords) || !coords.length) return false;
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  for (const [x, y] of plan.coords) {
+  for (const [x, y] of coords) {
     if (x < minX) minX = x; if (x > maxX) maxX = x;
     if (y < minY) minY = y; if (y > maxY) maxY = y;
   }
@@ -443,6 +560,152 @@ export function framePlannedRoute(map, mapId = DEFAULT_MAP_ID) {
   const padY = Math.max(0.35, (maxY - minY) * 0.22);
   map.fitBounds([[minX - padX, minY - padY], [maxX + padX, maxY + padY]], { padding: 70, maxZoom: 7.2, duration: 750 });
   return true;
+}
+
+export function framePlannedRoute(map, mapId = DEFAULT_MAP_ID) {
+  const plan = getPlannedRoute(mapId);
+  if (!plan?.coords?.length) return false;
+  return fitCoordsOnMap(map, plan.coords);
+}
+
+export function frameProposedRoute(map, proposalId = null, mapId = DEFAULT_MAP_ID) {
+  const list = getProposedRoutes(mapId);
+  if (!list.length) return false;
+  const target = proposalId ? list.find(p => p.id === proposalId) : list[list.length - 1];
+  if (!target?.coords?.length) return false;
+  return fitCoordsOnMap(map, target.coords);
+}
+
+/** Утвердить предложенный игроком маршрут с расчётом дневных привалов (waypoints). */
+export async function approveProposalWithWaypoints(proposalId, mapId = DEFAULT_MAP_ID, opts = {}) {
+  assertGM("утверждение маршрута");
+  const list = getProposedRoutes(mapId);
+  const target = list.find(p => p.id === proposalId);
+  if (!target) return null;
+  const pace = TRAVEL_PACES.find(p => p.key === target.paceKey) ?? TRAVEL_PACES.find(p => p.key === "ride") ?? TRAVEL_PACES[0];
+  const mod = travelSeasonMultiplier();
+  const isNaval = pace.key === "ship" || pace.key === "river";
+  const elev = analyzeRouteElevation(target.coords, 96);
+  const reliefMult = (!isNaval && elev?.paceMult) ? elev.paceMult : 1.0;
+  const effSpeed = pace.kmDay * (pace.key === "ship" ? Math.max(0.75, mod.mult) : mod.mult) * reliefMult;
+  const waypoints = computeDayWaypoints(target.coords, Math.max(4, effSpeed));
+  return approveProposedRoute(proposalId, mapId, { waypoints, ...opts });
+}
+
+/** Вырезать участок ломаной маршрута между долями [fromFrac, toFrac] (по геодезической длине). */
+export function sliceRouteByFractions(routeCoords, fromFrac = 0, toFrac = 1) {
+  if (!Array.isArray(routeCoords)) return null;
+  const coords = [];
+  for (const p of routeCoords) {
+    if (!Array.isArray(p) || p.length < 2) continue;
+    const x = Number(p[0]), y = Number(p[1]);
+    if (Number.isFinite(x) && Number.isFinite(y)) coords.push([x, y]);
+  }
+  if (coords.length < 2) return null;
+
+  const f0 = Math.max(0, Math.min(1, Number(fromFrac) || 0));
+  const f1 = Math.max(f0, Math.min(1, Number(toFrac) || 0));
+  const cum = [0];
+  let total = 0;
+  for (let i = 1; i < coords.length; i++) {
+    total += haversineKm(coords[i - 1], coords[i]);
+    cum.push(total);
+  }
+  const roundPt = p => [Number(p[0].toFixed(4)), Number(p[1].toFixed(4))];
+  if (total <= 1e-6) {
+    const pt = roundPt(coords[coords.length - 1]);
+    return { startPoint: pt, point: pt, segment: [pt], totalKm: 0, segmentKm: 0 };
+  }
+  const pointAt = dist => {
+    if (dist <= 0) return roundPt(coords[0]);
+    if (dist >= total) return roundPt(coords[coords.length - 1]);
+    let idx = 1;
+    while (idx < cum.length - 1 && cum[idx] < dist) idx++;
+    const d0 = cum[idx - 1];
+    const d1 = cum[idx];
+    const t = d1 > d0 ? (dist - d0) / (d1 - d0) : 0;
+    const a = coords[idx - 1];
+    const b = coords[idx];
+    return roundPt([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+  };
+
+  const dStart = f0 * total;
+  const dEnd = f1 * total;
+  const startPoint = pointAt(dStart);
+  const endPoint = pointAt(dEnd);
+  const segment = [startPoint];
+  for (let i = 1; i < coords.length - 1; i++) {
+    if (cum[i] > dStart + 1e-5 && cum[i] < dEnd - 1e-5) {
+      segment.push(roundPt(coords[i]));
+    }
+  }
+  const lastSeg = segment[segment.length - 1];
+  if (lastSeg[0] !== endPoint[0] || lastSeg[1] !== endPoint[1]) {
+    segment.push(endPoint);
+  }
+  return {
+    startPoint,
+    point: endPoint,
+    segment,
+    totalKm: total,
+    segmentKm: Math.max(0, dEnd - dStart)
+  };
+}
+
+/**
+ * Постоянный API пошагового перехода отряда по маршруту (вызывается из TravelPlannerApp даже после закрытия/перезагрузки):
+ * интерполирует [lng, lat] по routeCoords, двигает фишку отряда, раскрывает туман войны вдоль пройденного участка,
+ * дописывает отрезок в «Нить странствий» (travelTrail) и при finish && clearPlanned очищает plannedRoute.
+ */
+export async function stepTravelRoute(
+  routeCoords,
+  fromFrac,
+  toFrac,
+  {
+    finish = false,
+    clearPlanned = true,
+    mapId = DEFAULT_MAP_ID,
+    trailLabel = "",
+    fromName = "",
+    toName = "",
+    paceLabel = "",
+    days = 1,
+    animate = true
+  } = {}
+) {
+  assertGM("шаг похода по карте");
+  if (mapId === DEFAULT_MAP_ID) await loadRealmsAssets().catch(() => {});
+  const sliced = sliceRouteByFractions(routeCoords, fromFrac, toFrac);
+  if (!sliced) return null;
+  const { segment, point } = sliced;
+
+  if (segment.length >= 2) {
+    if (animate !== false) {
+      await animatePartyTokensAlongPath(segment, 650).catch(() => {});
+    }
+    await addFogRevealAlongPath(segment, null, 75, mapId).catch(() => {});
+    await addTravelTrailSegment({
+      coords: segment,
+      fromName: String(fromName || ""),
+      toName: String(toName || trailLabel || ""),
+      dateLabel: vedmakDate().dateLabel,
+      days: Number(days) || 1,
+      paceLabel: String(paceLabel || "")
+    }, mapId);
+  }
+
+  const { moved, realm } = await movePartyTokensWithRealm(point[0], point[1], mapId);
+  if (finish && clearPlanned && getPlannedRoute(mapId)) {
+    await clearPlannedRoute(mapId);
+  }
+  return {
+    ok: true,
+    point,
+    segment,
+    movedCount: moved.length,
+    realm,
+    finished: !!finish
+  };
 }
 
 export function createRulerController(map, cardEl, ctx) {
@@ -553,10 +816,11 @@ export function createRulerController(map, cardEl, ctx) {
   }
 
   function scheduleLivePlanSync() {
-    if (!liveSharePlan || !isGM()) return;
+    if (!active || !liveSharePlan || !isGM()) return;
     clearTimeout(liveShareTimer);
     liveShareTimer = setTimeout(() => {
       liveShareTimer = 0;
+      if (!active || !liveSharePlan || !isGM()) return;
       const mapId = ctx.mapId();
       const payload = buildPlannedRoutePayload(mapId);
       if (payload) setPlannedRoute(payload, mapId).catch(() => {});
@@ -618,6 +882,7 @@ export function createRulerController(map, cardEl, ctx) {
         <h3><i class="fa-solid ${activeTargetTok ? "fa-shield-halved" : "fa-compass-drafting"}"></i> ${activeTargetTok ? "Марш отряда" : "Линейка и поход"}</h3>
         <button type="button" class="vm-btn icon-only" data-r-close title="Закрыть"><i class="fa-solid fa-xmark"></i></button>
       </div>
+      <div class="vm-ruler-body">
       ${activeTargetTok ? `
         <div class="vm-ruler-target">
           <span><i class="fa-solid fa-shield-halved"></i> Войско: <b>${escHtml(activeTargetTok.name)}</b></span>
@@ -662,15 +927,15 @@ export function createRulerController(map, cardEl, ctx) {
         ${points.length >= 2 || partyPos ? `<button type="button" class="vm-btn gold" data-r-encounter title="Сгенерировать дорожное событие по биому, сезону и погоде маршрута"><i class="fa-solid fa-dice-d20"></i> Встреча</button>` : ""}
       </div>
       ${isGM() ? `
-        <div style="margin-top:6px;padding:7px 8px;border:1px solid rgba(94,214,184,0.28);background:rgba(14,32,34,0.45);border-radius:5px;display:flex;flex-direction:column;gap:6px">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-            <span style="font-size:11px;text-transform:uppercase;letter-spacing:0.06em;color:#9de8d4;font-weight:600"><i class="fa-solid fa-eye"></i> План пути для всех</span>
-            <div style="display:flex;gap:4px">
-              ${PLAN_COLORS.map(c => `<button type="button" class="vm-swatch${c.hex === planColor ? " active" : ""}" data-r-plan-col="${c.hex}" title="${escHtml(c.name)}" style="background:${c.hex};width:16px;height:16px;border-radius:50%;border:${c.hex === planColor ? "2px solid #fff" : "1px solid rgba(255,255,255,0.35)"}"></button>`).join("")}
+        <div class="vm-plan-box">
+          <div class="vm-plan-box-head">
+            <span class="vm-plan-box-title"><i class="fa-solid fa-eye"></i> План пути для всех</span>
+            <div class="vm-plan-swatches">
+              ${PLAN_COLORS.map(c => `<button type="button" class="vm-plan-swatch${c.hex === planColor ? " active" : ""}" data-r-plan-col="${c.hex}" title="${escHtml(c.name)}" style="background:${c.hex}"></button>`).join("")}
             </div>
           </div>
-          <input type="text" data-r-plan-title value="${escHtml(planTitle)}" placeholder="Название маршрута (авто: Город А → Город Б)" style="font-size:11.5px;padding:4px 7px">
-          <label class="vm-check" style="font-size:11.5px;margin:0"><input type="checkbox" data-r-liveshare ${liveSharePlan ? "checked" : ""}> Показывать игрокам в реальном времени</label>
+          <input type="text" data-r-plan-title value="${escHtml(planTitle)}" placeholder="Название маршрута (авто: Город А → Город Б)">
+          <label class="vm-check"><input type="checkbox" data-r-liveshare ${liveSharePlan ? "checked" : ""}> Показывать игрокам в реальном времени</label>
           <div class="vm-link-row">
             ${points.length >= 2 ? `<button type="button" class="vm-btn gold" style="flex:1 1 auto" data-r-publish title="Опубликовать этот маршрут на карте у всех игроков (с дневными привалами и сроком пути)"><i class="fa-solid fa-share-nodes"></i> Показать всем</button>` : ""}
             ${getPlannedRoute(mapId) ? `
@@ -679,7 +944,50 @@ export function createRulerController(map, cardEl, ctx) {
             ` : ""}
           </div>
         </div>
-      ` : ""}
+      ` : (points.length >= 2 ? `
+        <div class="vm-plan-box vm-propose-box">
+          <div class="vm-plan-box-head">
+            <span class="vm-plan-box-title"><i class="fa-solid fa-paper-plane"></i> Предложить маршрут</span>
+          </div>
+          <button type="button" class="vm-btn gold" style="width:100%" data-r-propose title="Отправить этот маршрут ведущему на утверждение — он появится пунктиром на карте">
+            <i class="fa-solid fa-paper-plane"></i> Предложить маршрут ведущему
+          </button>
+        </div>
+      ` : "")}
+      ${(() => {
+        const proposals = getProposedRoutes(mapId);
+        if (!proposals.length) return "";
+        const gm = isGM();
+        return `
+          <div class="vm-plan-box vm-proposals-list">
+            <div class="vm-plan-box-head">
+              <span class="vm-plan-box-title"><i class="fa-solid fa-route"></i> Предложенные маршруты (${proposals.length})</span>
+            </div>
+            ${proposals.map(p => {
+              const title = (p.from && p.to) ? `${p.from} → ${p.to}` : (p.to || p.from || "Маршрут");
+              const canRemove = gm || (p.authorId && p.authorId === game.user?.id);
+              return `
+                <div class="vm-prop-item">
+                  <div class="vm-prop-meta">
+                    <b>${escHtml(title)}</b>
+                    <small>${escHtml(p.authorName || "Игрок")} · ${p.km} км${p.daysLabel ? ` · ~${escHtml(p.daysLabel)}` : ""}</small>
+                  </div>
+                  <div class="vm-prop-acts">
+                    ${gm ? `
+                      <button type="button" class="vm-btn vm-btn-xs gold" data-r-approve-prop="${escHtml(p.id)}" title="Утвердить как общий «План пути» и убрать предложение"><i class="fa-solid fa-check"></i> Утвердить как план пути</button>
+                      <button type="button" class="vm-btn vm-btn-xs icon-only" data-r-load-prop="${escHtml(p.id)}" title="Загрузить маршрут в линейку"><i class="fa-solid fa-compass-drafting"></i></button>
+                      <button type="button" class="vm-btn vm-btn-xs danger" data-r-reject-prop="${escHtml(p.id)}" title="Отклонить предложение"><i class="fa-solid fa-xmark"></i> Отклонить</button>
+                    ` : `
+                      <button type="button" class="vm-btn vm-btn-xs" data-r-frame-prop="${escHtml(p.id)}" title="Показать на карте"><i class="fa-solid fa-expand"></i></button>
+                      ${canRemove ? `<button type="button" class="vm-btn vm-btn-xs danger" data-r-reject-prop="${escHtml(p.id)}" title="Отозвать своё предложение"><i class="fa-solid fa-xmark"></i> Отозвать</button>` : ""}
+                    `}
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        `;
+      })()}
       ${isGM() && points.length >= 2 && days >= 0.05 ? `
         <label class="vm-check" style="font-size:11.5px"><input type="checkbox" data-r-stopthreat ${stopOnThreat ? "checked" : ""}> Тормозить у очагов угроз и линии фронта</label>
         <label class="vm-check" style="font-size:11.5px"><input type="checkbox" data-r-logch ${logChronicle ? "checked" : ""}> Записать переход в летопись</label>
@@ -713,11 +1021,12 @@ export function createRulerController(map, cardEl, ctx) {
         `;
       })() : ""}
       ${isGM() && getTravelTrail(mapId).length ? `
-        <div style="display:flex;justify-content:space-between;align-items:center;padding-top:4px;border-top:1px solid rgba(255,255,255,0.06);font-size:11px;color:var(--vm-dim)">
+        <div class="vm-ruler-trail-row">
           <span>Нить странствий: ${getTravelTrail(mapId).length} перех.</span>
           <button type="button" class="vm-btn vm-btn-xs" data-r-clear-trail title="Очистить сохранённый след пройденных маршрутов"><i class="fa-solid fa-broom"></i> Очистить след</button>
         </div>
       ` : ""}
+      </div>
     `;
 
     cardEl.querySelector("[data-r-from]").value = fromPlaceId;
@@ -766,6 +1075,55 @@ export function createRulerController(map, cardEl, ctx) {
       ctx.showToast?.("Общий план пути убран", "fa-eye-slash");
       renderCard();
     });
+    cardEl.querySelector("[data-r-propose]")?.addEventListener("click", async () => {
+      if (points.length < 2) return;
+      const pStart = places.find(p => p.id === fromPlaceId) ?? places.find(p => haversineKm(points[0], [p.lng, p.lat]) <= 24);
+      const pEnd = places.find(p => p.id === toPlaceId) ?? places.find(p => haversineKm(points[points.length - 1], [p.lng, p.lat]) <= 24);
+      const saved = await proposeRoute({
+        from: pStart?.ru || "Отправная точка",
+        to: pEnd?.ru || `${points[points.length - 1][0].toFixed(2)}°, ${points[points.length - 1][1].toFixed(2)}°`,
+        km: Math.round(km),
+        days,
+        daysLabel,
+        paceKey,
+        paceLabel: pace.label,
+        roadNames,
+        fromPlaceId,
+        toPlaceId,
+        coords: points
+      }, mapId);
+      if (saved) {
+        ctx.showToast?.("Маршрут предложен ведущему", "fa-paper-plane");
+        renderCard();
+      }
+    });
+    for (const btn of cardEl.querySelectorAll("[data-r-approve-prop]")) {
+      btn.onclick = async () => {
+        const pid = btn.dataset.rApproveProp;
+        const plan = await approveProposalWithWaypoints(pid, mapId);
+        if (plan) {
+          ctx.showToast?.(`Маршрут «${plan.title}» утверждён как план пути`, "fa-check");
+          framePlannedRoute(map, mapId);
+          renderCard();
+        }
+      };
+    }
+    for (const btn of cardEl.querySelectorAll("[data-r-load-prop]")) {
+      btn.onclick = () => api.loadProposedRoute(btn.dataset.rLoadProp);
+    }
+    for (const btn of cardEl.querySelectorAll("[data-r-frame-prop]")) {
+      btn.onclick = () => frameProposedRoute(map, btn.dataset.rFrameProp, mapId);
+    }
+    for (const btn of cardEl.querySelectorAll("[data-r-reject-prop]")) {
+      btn.onclick = async () => {
+        const pid = btn.dataset.rRejectProp;
+        const ok = await removeProposedRoute(pid, mapId);
+        if (ok) {
+          ctx.showToast?.(isGM() ? "Предложение маршрута отклонено" : "Предложение маршрута отозвано", "fa-xmark");
+          renderCard();
+        }
+      };
+    }
     cardEl.querySelector("[data-r-clear-trail]")?.addEventListener("click", async () => {
       await clearTravelTrail(mapId);
       renderCard();
@@ -846,7 +1204,7 @@ export function createRulerController(map, cardEl, ctx) {
 
     cardEl.querySelector("[data-r-journal]")?.addEventListener("click", () => {
       if (points.length < 2 || !game.vedmak?.travel?.open) return;
-      const routeCoords = [...points];
+      const routeCoords = points.map(p => [Number(Number(p[0]).toFixed(4)), Number(Number(p[1]).toFixed(4))]);
       const totalKm = Math.round(pathLengthKm(routeCoords));
       const startPt = routeCoords[0];
       const endPt = routeCoords[routeCoords.length - 1];
@@ -864,30 +1222,38 @@ export function createRulerController(map, cardEl, ctx) {
       const warnsNow = analyzeRouteWarnings(routeCoords, mapId);
       const crossesFront = warnsNow.some(w => /фронт/i.test(w));
 
-      let prevIdx = 0;
+      const seasonWeatherMult = pace.key === "ship" ? Math.max(0.75, mod.mult) : mod.mult;
+      const speedMult = Math.round(seasonWeatherMult * reliefMult * 100) / 100;
+      const effDailyKm = Math.max(4, pace.kmDay * speedMult);
+      const totalSteps = Math.max(1, Math.ceil(totalKm / effDailyKm));
+
+      let prevFrac = 0;
       const onStepFraction = async frac => {
-        const idx = Math.max(1, Math.min(routeCoords.length - 1, Math.round(frac * (routeCoords.length - 1))));
-        const seg = routeCoords.slice(Math.min(prevIdx, idx), idx + 1);
-        prevIdx = idx;
-        const pt = routeCoords[idx];
-        if (seg.length >= 2) {
-          await animatePartyTokensAlongPath(seg, 650).catch(() => {});
-          await addFogRevealAlongPath(seg, null, 75, mapId).catch(() => {});
-        }
-        await movePartyTokensWithRealm(pt[0], pt[1], mapId).catch(() => {});
+        const nextFrac = Math.max(prevFrac, Math.min(1, Number(frac) || 0));
+        await stepTravelRoute(routeCoords, prevFrac, nextFrac, {
+          finish: nextFrac >= 1,
+          clearPlanned: true,
+          mapId,
+          paceLabel: pace.label
+        });
+        prevFrac = nextFrac;
       };
 
       game.vedmak.travel.open({
+        mapId,
         startTitle: fromPlace?.ru || "Отправная точка",
         destTitle: destPlace?.ru || destRealm?.ru || `${endPt[0].toFixed(2)}°, ${endPt[1].toFixed(2)}°`,
         totalKm,
         paceKey,
+        speedMult,
+        totalSteps,
+        routeCoords,
         biomeKey,
         warnings: warnsNow,
         crossesFront,
         realmIds,
-        lng: midPt[0],
-        lat: midPt[1],
+        lng: startPt[0],
+        lat: startPt[1],
         onStepFraction
       });
     });
@@ -915,13 +1281,26 @@ export function createRulerController(map, cardEl, ctx) {
         const destPlace = threatStop
           ? null
           : (places.find(p => p.id === toPlaceId) ?? places.find(p => haversineKm(dest, [p.lng, p.lat]) <= 22));
-        const destRealm = findRealmAtPoint(dest[0], dest[1]);
+        const destRealm = findRealmAtPoint(dest[0], dest[1], mapId);
         const destTitle = threatStop
           ? threatStop.reason
           : (destPlace?.ru || destRealm?.ru || `${dest[0].toFixed(2)}°, ${dest[1].toFixed(2)}°`);
 
         const unitTarget = activeTargetTok;
         const isUnitMarch = Boolean(unitTarget);
+        const isSecretUnit = isUnitMarch && !!unitTarget.gmOnly;
+        const gmIds = ChatMessage.getWhisperRecipients("GM").map(u => u.id);
+
+        // Классифицируем тайные/затуманенные угрозы ДО раскрытия тумана вдоль маршрута, чтобы не спойлерить игрокам
+        const detailedWarns = analyzeRouteWarningsDetailed(points, mapId);
+        const threatStopIsSecret = !!(
+          threatStop?.kind === "hazard"
+          && threatStop.hazard
+          && (threatStop.hazard.gmOnly || isPointFoggedForPlayers(Number(threatStop.hazard.lng), Number(threatStop.hazard.lat), mapId))
+        );
+        const publicDestTitle = (threatStop && threatStopIsSecret)
+          ? (destRealm?.ru ? `Остановка в пути (${destRealm.ru})` : "Остановка в пути")
+          : destTitle;
 
         // 1. Плавный переезд фишки отряда / войска по маршруту!
         game.vedmak?.playSound?.("map-march");
@@ -944,7 +1323,7 @@ export function createRulerController(map, cardEl, ctx) {
           await addTravelTrailSegment({
             coords: marchedCoords,
             fromName: fromPlace?.ru || "",
-            toName: destTitle,
+            toName: publicDestTitle,
             dateLabel: vedmakDate().dateLabel,
             days: Number(marchedDays.toFixed(1)),
             paceLabel: pace.label
@@ -958,9 +1337,10 @@ export function createRulerController(map, cardEl, ctx) {
         const marchedDaysLabel = marchedDays < 1 ? `${Math.max(1, Math.round(marchedDays * 24))} ч.` : `${marchedDays.toFixed(1)} дн.`;
         if (logChronicle) {
           const dt = vedmakDate();
+          const chDest = isSecretUnit ? destTitle : publicDestTitle;
           const chTitle = isUnitMarch
-            ? (threatStop ? `Остановка марша: ${unitTarget.name} (${destTitle})` : `Марш: ${unitTarget.name} → ${destTitle}`)
-            : (threatStop ? `Остановка в пути: ${destTitle}` : `Прибытие: ${destTitle}`);
+            ? (threatStop ? `Остановка марша: ${unitTarget.name} (${chDest})` : `Марш: ${unitTarget.name} → ${chDest}`)
+            : (threatStop ? (threatStopIsSecret ? chDest : `Остановка в пути: ${chDest}`) : `Прибытие: ${chDest}`);
           await upsertChronicle({
             title: chTitle,
             dateLabel: dt.dateLabel,
@@ -968,39 +1348,77 @@ export function createRulerController(map, cardEl, ctx) {
             lat: dest[1],
             text: `Переход ${Math.round(marchedKm)} км (${pace.label.toLowerCase()}, ${marchedDaysLabel})${roadNames.length ? ` по трактам: ${roadNames.join(" → ")}` : ""}.`,
             showInTrail: !isUnitMarch,
-            gmOnly: isUnitMarch ? !!unitTarget.gmOnly : false
+            gmOnly: isSecretUnit
           }, mapId);
         }
 
-        const warnHtml = threatStop
-          ? `<div style="margin-top:6px;padding-top:5px;border-top:1px dashed #4a3530;color:#f0a896;font-size:11.5px"><i class="fa-solid fa-triangle-exclamation"></i> ${isUnitMarch ? `Отряд «${escHtml(unitTarget.name)}»` : "Отряд"} остановился в пути: <b>${escHtml(threatStop.reason)}</b></div>`
-          : (warns.length ? `<div style="margin-top:6px;padding-top:5px;border-top:1px dashed #4a3530;color:#e69b88;font-size:11.5px"><i class="fa-solid fa-triangle-exclamation"></i> ${warns.map(escHtml).join(" · ")}</div>` : "");
+        const chatDestTitle = isSecretUnit ? destTitle : publicDestTitle;
+        const warnHtml = isSecretUnit
+          ? (threatStop
+            ? `<div class="vm-chat-card-warn"><i class="fa-solid fa-triangle-exclamation"></i> Отряд «${escHtml(unitTarget.name)}» остановился в пути: <b>${escHtml(threatStop.reason)}</b></div>`
+            : (detailedWarns.allWarnings.length ? `<div class="vm-chat-card-warn"><i class="fa-solid fa-triangle-exclamation"></i> ${detailedWarns.allWarnings.map(escHtml).join(" · ")}</div>` : ""))
+          : (threatStop
+            ? (threatStopIsSecret
+              ? `<div class="vm-chat-card-warn"><i class="fa-solid fa-triangle-exclamation"></i> ${isUnitMarch ? `Отряд «${escHtml(unitTarget.name)}»` : "Отряд"} остановился в пути.</div>`
+              : `<div class="vm-chat-card-warn"><i class="fa-solid fa-triangle-exclamation"></i> ${isUnitMarch ? `Отряд «${escHtml(unitTarget.name)}»` : "Отряд"} остановился в пути: <b>${escHtml(threatStop.reason)}</b></div>`)
+            : (detailedWarns.publicWarnings.length ? `<div class="vm-chat-card-warn"><i class="fa-solid fa-triangle-exclamation"></i> ${detailedWarns.publicWarnings.map(escHtml).join(" · ")}</div>` : ""));
         const hasCamp = !isUnitMarch && Boolean(game.vedmak?.camp?.open || game.vedmak?.partyCamp);
         const rationDays = Math.max(1, Math.ceil(marchedDays));
         const hasRations = !isUnitMarch && Boolean(game.vedmak?.continent?.consumeTravelRations || game.vedmak?.camp?.consumeTravelRations);
         const followChatBtns = (hasCamp || hasRations) ? `
-          <div class="vd-gm-only" style="margin-top:8px;padding-top:7px;border-top:1px solid #2e313a;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px">
-            ${hasCamp ? `<button type="button" data-vm-chat-camp style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:4px;border:1px solid #cfb074;background:linear-gradient(180deg,#302a1f,#1e1a14);color:#f3dfb0;font-size:11.5px;cursor:pointer"><i class="fa-solid fa-campground"></i> Привал отряда</button>` : ""}
-            ${hasRations ? `<button type="button" data-vm-chat-rations="${advDays}" style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:4px;border:1px solid #6b5b43;background:linear-gradient(180deg,#252830,#181a20);color:#dfd8c8;font-size:11.5px;cursor:pointer"><i class="fa-solid fa-bread-slice"></i> Списать пайки (${rationDays} дн.)</button>` : ""}
+          <div class="vd-gm-only vm-chat-card-acts">
+            ${hasCamp ? `<button type="button" data-vm-chat-camp class="vm-chat-card-btn"><i class="fa-solid fa-campground"></i> Привал отряда</button>` : ""}
+            ${hasRations ? `<button type="button" data-vm-chat-rations="${advDays}" class="vm-chat-card-btn"><i class="fa-solid fa-bread-slice"></i> Списать пайки (${rationDays} дн.)</button>` : ""}
           </div>
         ` : "";
         const cardHeadTitle = isUnitMarch
           ? (threatStop ? `Марш прерван: ${escHtml(unitTarget.name)}` : `Марш войска завершён: ${escHtml(unitTarget.name)}`)
-          : (threatStop ? "Поход прерван опасностью" : "Поход отряда завершён");
+          : (threatStop ? (threatStopIsSecret ? "Поход приостановлен" : "Поход прерван опасностью") : "Поход отряда завершён");
         await ChatMessage.create({
           speaker: { alias: "Карта Континента" },
-          flags: { "vedmak-map": { lng: dest[0], lat: dest[1], label: destTitle, mapId } },
+          ...(isSecretUnit ? { whisper: gmIds } : {}),
+          flags: { "vedmak-map": { lng: dest[0], lat: dest[1], label: chatDestTitle, mapId } },
           content: `
-            <div style="background:#181a20;border:1px solid #cfb074;border-radius:5px;padding:9px 11px;color:#e8e2d5">
-              <div style="font-weight:700;color:#e8c06c;text-transform:uppercase;letter-spacing:0.05em;font-size:12.5px;margin-bottom:4px"><i class="fa-solid ${threatStop ? "fa-triangle-exclamation" : (isUnitMarch ? "fa-shield-halved" : "fa-person-hiking")}" style="margin-right:5px"></i>${cardHeadTitle}</div>
-              <div style="font-size:13.5px;color:#f4ecda">${threatStop ? "Точка остановки" : "Пункт прибытия"}: <b>${escHtml(destTitle)}</b>${destRealm && destPlace ? ` <span style="color:#a8a192">(${escHtml(destRealm.ru)})</span>` : ""}</div>
-              <div style="font-size:12px;color:#cfc8b8;margin-top:4px">Пройдено <b>${Math.round(marchedKm)} км</b> за <b>${marchedDays >= 1 ? `${Math.ceil(marchedDays)} дн.` : `${Math.max(1, Math.round(marchedDays * 24))} ч.`}</b> · ${escHtml(pace.label)} · ${escHtml(mod.seasonLabel)} (${escHtml(mod.weatherLabel)})</div>
-              ${!isUnitMarch && movedCount ? `<div style="font-size:11px;color:#9d978a;margin-top:3px">Перемещено фишек отряда: ${movedCount}</div>` : ""}
-              ${warnHtml}
-              ${followChatBtns}
+            <div class="vm-chat-card">
+              <div class="vm-chat-card-head">
+                <strong><i class="fa-solid ${threatStop ? "fa-triangle-exclamation" : (isUnitMarch ? "fa-shield-halved" : "fa-person-hiking")}"></i>${cardHeadTitle}</strong>
+              </div>
+              <div class="vm-chat-card-body">
+                <div>${threatStop ? "Точка остановки" : "Пункт прибытия"}: <b>${escHtml(chatDestTitle)}</b>${destRealm && destPlace ? ` <span style="color:#a8a192">(${escHtml(destRealm.ru)})</span>` : ""}</div>
+                <div style="margin-top:4px;color:#cfc8b8">Пройдено <b>${Math.round(marchedKm)} км</b> за <b>${marchedDays >= 1 ? `${Math.ceil(marchedDays)} дн.` : `${Math.max(1, Math.round(marchedDays * 24))} ч.`}</b> · ${escHtml(pace.label)} · ${escHtml(mod.seasonLabel)} (${escHtml(mod.weatherLabel)})</div>
+                ${!isUnitMarch && movedCount ? `<div style="font-size:11px;color:#a8a296;margin-top:3px">Перемещено фишек отряда: ${movedCount}</div>` : ""}
+                ${warnHtml}
+                ${followChatBtns}
+              </div>
             </div>
           `
         });
+
+        // Тайные/затуманенные угрозы отправляем отдельным шёпотом ведущему, чтобы не спойлерить игрокам
+        if (!isSecretUnit && (threatStopIsSecret || detailedWarns.secretWarnings.length > 0)) {
+          const gmLines = [];
+          if (threatStopIsSecret && threatStop) {
+            gmLines.push(`<div>Остановка вызвана скрытой угрозой: <b>${escHtml(threatStop.reason)}</b></div>`);
+          }
+          if (detailedWarns.secretWarnings.length > 0) {
+            gmLines.push(`<div class="vm-chat-card-warn"><i class="fa-solid fa-eye-slash"></i> ${detailedWarns.secretWarnings.map(escHtml).join(" · ")}</div>`);
+          }
+          await ChatMessage.create({
+            speaker: { alias: "Карта Континента (Ведущему)" },
+            whisper: gmIds,
+            flags: { "vedmak-map": { lng: dest[0], lat: dest[1], label: destTitle, mapId } },
+            content: `
+              <div class="vm-chat-card">
+                <div class="vm-chat-card-head">
+                  <strong><i class="fa-solid fa-eye-slash"></i>Скрытые угрозы на маршруте</strong>
+                </div>
+                <div class="vm-chat-card-body">
+                  ${gmLines.join("")}
+                </div>
+              </div>
+            `
+          });
+        }
 
         lastJourney = {
           destTitle,
@@ -1047,6 +1465,8 @@ export function createRulerController(map, cardEl, ctx) {
     setActive(on) {
       active = !!on;
       if (!active) {
+        if (liveShareTimer) { clearTimeout(liveShareTimer); liveShareTimer = 0; }
+        liveSharePlan = false;
         points = [];
         roadNames = [];
         marchTarget = null;
@@ -1187,6 +1607,23 @@ export function createRulerController(map, cardEl, ctx) {
       syncGeometry();
       renderCard();
       framePlannedRoute(map, ctx.mapId());
+      return true;
+    },
+    loadProposedRoute(proposalId) {
+      const prop = getProposedRoutes(ctx.mapId()).find(p => p.id === proposalId);
+      if (!prop) return false;
+      marchTarget = null;
+      active = true;
+      points = prop.coords.map(p => [...p]);
+      paceKey = prop.paceKey || "ride";
+      fromPlaceId = prop.fromPlaceId || "";
+      toPlaceId = prop.toPlaceId || "";
+      roadNames = [...(prop.roadNames || [])];
+      planTitle = (prop.from && prop.to) ? `${prop.from} → ${prop.to}` : (prop.to || prop.from || "");
+      ctx.onRulerToggled?.(true);
+      syncGeometry();
+      renderCard();
+      frameProposedRoute(map, proposalId, ctx.mapId());
       return true;
     },
     async planFromPartyAndPublish(lng, lat, targetPlaceId = "") {

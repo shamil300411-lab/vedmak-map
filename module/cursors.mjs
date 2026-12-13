@@ -212,14 +212,18 @@ export function createLiveCursorsController(map, stageEl, ctx) {
     }
     if (msg.op !== "cursorMove") return;
     if (!isEnabled()) return;
-    const lng = Number(msg.lng), lat = Number(msg.lat);
-    if (!Number.isFinite(lng) || !Number.isFinite(lat)) return;
+    const rawLng = Number(msg.lng), rawLat = Number(msg.lat);
+    if (!Number.isFinite(rawLng) || !Number.isFinite(rawLat)) return;
+    const lng = Math.max(-180, Math.min(180, rawLng));
+    const lat = Math.max(-85, Math.min(85, rawLat));
 
     const now = performance.now();
     const pktDt = Math.max(16, Math.min(180, Number(msg.dt) || EMIT_INTERVAL_MS));
     let rec = remotes.get(msg.userId);
-    const col = String(msg.color || "#e8c06c");
-    const name = String(msg.userName || "Игрок");
+    const senderUser = game.users?.get?.(msg.userId) ?? null;
+    const rawCol = String(senderUser?.color?.css || senderUser?.color || msg.color || "#e8c06c").trim();
+    const col = /^(?:#[0-9a-fA-F]{3,8}|(?:rgb|hsl)a?\([^;{}<>]*\)|[a-zA-Z]{3,20})$/.test(rawCol) ? rawCol : "#e8c06c";
+    const name = String(senderUser?.name || msg.userName || "Игрок").slice(0, 60);
 
     if (!rec) {
       const el = makeRemoteElement(name, col);

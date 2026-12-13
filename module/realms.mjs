@@ -327,15 +327,21 @@ export function findCustomRealmAtPoint(lng, lat, mapId = DEFAULT_MAP_ID) {
   return null;
 }
 
-/** Определяет каноническую провинцию по точке [lng, lat] (ray-casting, только на карте Континента 1272). */
+/** Определяет пользовательскую область или каноническую провинцию по точке [lng, lat] с учётом прав видимости и правок кампании. */
 export function findRealmAtPoint(lng, lat, mapId = DEFAULT_MAP_ID) {
+  const customHit = findCustomRealmAtPoint(lng, lat, mapId);
+  if (customHit) return customHit;
   if (mapId !== DEFAULT_MAP_ID) return null;
   for (const f of (realmsData.features ?? [])) {
     const g = f.geometry;
     if (!g) continue;
     const polys = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
     for (const rings of polys) {
-      if (pointInRing(lng, lat, rings[0])) return f.properties;
+      if (pointInRing(lng, lat, rings[0])) {
+        const eff = getEffectiveRealm(f.properties.id, null, mapId);
+        if (eff) return eff;
+        break;
+      }
     }
   }
   return null;
@@ -1698,6 +1704,7 @@ function decimateControlPoints(coords, closed, maxPts = 28) {
 export function createGeometryEditor(map, onChangeUI) {
   let session = null;
   let dragIdx = -1;
+  let dragRaf = 0;
 
   function syncOverlay() {
     const src = map.getSource("vm-src-geom-edit");
@@ -1776,7 +1783,6 @@ export function createGeometryEditor(map, onChangeUI) {
     }
   }
 
-  let dragRaf = 0;
   let lastHoverTs = 0;
 
   function onMouseMove(e) {
@@ -1824,6 +1830,8 @@ export function createGeometryEditor(map, onChangeUI) {
   }
 
   function detach() {
+    if (dragRaf) { cancelAnimationFrame(dragRaf); dragRaf = 0; }
+    dragIdx = -1;
     map.off("mousedown", onMouseDown);
     map.off("mousemove", onMouseMove);
     map.off("mouseup", onMouseUp);

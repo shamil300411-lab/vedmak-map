@@ -5,7 +5,7 @@
 
 import { MOD_ID, DEFAULT_MAP_ID, WORLD_KEYS, DEFAULT_BORDER_PALETTE, isGM, assertGM } from "./store-defaults.mjs";
 import {
-  getMapSlice, setMapSlice, beginHistoryBatch, endHistoryBatch, emitStoreChange, setBackupScheduler
+  getMapSlice, setMapSlice, isValidSliceShape, beginHistoryBatch, endHistoryBatch, emitStoreChange, setBackupScheduler
 } from "./store-core.mjs";
 
 export function exportCampaignState(mapId = DEFAULT_MAP_ID) {
@@ -189,7 +189,7 @@ export async function importCampaignState(payload, mapId = DEFAULT_MAP_ID) {
   beginHistoryBatch("импорт кампании", targetMap);
   try {
     for (const key of WORLD_KEYS) {
-      if (obj.data[key] !== undefined) {
+      if (obj.data[key] !== undefined && isValidSliceShape(key, obj.data[key])) {
         await setMapSlice(key, obj.data[key], targetMap);
       }
     }

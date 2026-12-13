@@ -297,25 +297,25 @@ export async function postEncounterToChat(enc, whisperGM = true) {
   const biome = resolveEncounterContinentBiome(enc);
   // Без inline <svg> внутри ChatMessage — только Font Awesome (<i class="fa-solid ...">)
   const gmActionHtml = `
-    <div class="vd-gm-only" style="margin-top:8px;padding-top:7px;border-top:1px solid rgba(90,62,32,.3);display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap">
-      <button type="button" data-vedmak="mapBiomeAmbush" data-biome="${escHtml(biome)}" data-realm="${escHtml(enc.regionLabel || "")}" style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:4px;border:1px solid #8a4332;background:linear-gradient(180deg,#4a1f17,#2b110d);color:#f7d7c8;font-size:11.5px;cursor:pointer">
+    <div class="vd-gm-only vm-chat-card-acts">
+      <button type="button" data-vedmak="mapBiomeAmbush" data-biome="${escHtml(biome)}" data-realm="${escHtml(enc.regionLabel || "")}" class="vm-chat-card-btn is-danger">
         <i class="fa-solid fa-khanda"></i> Сцена засады
       </button>
-      <button type="button" data-vedmak="mapEncounterBuilder" data-biome="${escHtml(biome)}" style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:4px;border:1px solid #6b5b43;background:linear-gradient(180deg,#2c251d,#1a1713);color:#f3dfb0;font-size:11.5px;cursor:pointer">
+      <button type="button" data-vedmak="mapEncounterBuilder" data-biome="${escHtml(biome)}" class="vm-chat-card-btn">
         <i class="fa-solid fa-skull-crossbones"></i> Собрать столкновение
       </button>
     </div>
   `;
   const content = `
-    <div style="border:1px solid #6b5b43;border-radius:6px;overflow:hidden;background:#191b21;color:#e8e1d2;font-family:inherit">
-      <div style="padding:8px 10px;background:#2b2420;border-bottom:1px solid rgba(207,176,116,.35);display:flex;justify-content:space-between;align-items:center;gap:6px">
-        <strong style="color:#f5ebd4;font-size:14px"><i class="fa-solid fa-compass" style="color:#d8bc82;margin-right:5px"></i>${escHtml(enc.title)}</strong>
-        <span style="font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:#d8bc82">${escHtml(enc.kind)} · ${escHtml(enc.threat)}</span>
+    <div class="vm-chat-card">
+      <div class="vm-chat-card-head">
+        <strong><i class="fa-solid fa-compass"></i>${escHtml(enc.title)}</strong>
+        <span class="vm-chat-card-meta">${escHtml(enc.kind)} · ${escHtml(enc.threat)}</span>
       </div>
-      <div style="padding:9px 11px;background:#d2c4a6;color:#231810;font-size:12.5px;line-height:1.45">
-        <div style="font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:#6e4c2e;margin-bottom:4px">${escHtml(enc.regionLabel)} · ${escHtml(enc.dateLabel)} (${escHtml(enc.weatherLabel)})</div>
+      <div class="vm-chat-card-body">
+        <div class="vm-chat-card-sub">${escHtml(enc.regionLabel)} · ${escHtml(enc.dateLabel)} (${escHtml(enc.weatherLabel)})</div>
         <p style="margin:0">${escHtml(enc.desc)}</p>
-        ${enc.twist ? `<p style="margin:6px 0 0;padding-top:5px;border-top:1px dashed rgba(90,62,32,.35);font-style:italic;color:#4a2b1c">${escHtml(enc.twist)}</p>` : ""}
+        ${enc.twist ? `<p class="vm-chat-card-twist">${escHtml(enc.twist)}</p>` : ""}
         ${gmActionHtml}
       </div>
     </div>

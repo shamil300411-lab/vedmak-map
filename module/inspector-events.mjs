@@ -6,6 +6,7 @@ import {
   MOD_ID, isGM, isVisibleToUser, escHtml, vedmakDate, getMapSlice, upsertHazard, deleteHazard, upsertChronicle, deleteChronicle
 } from "./store.mjs";
 import { HAZARD_CATEGORIES } from "./hazards.mjs";
+import { getVisibleChronicle } from "./chronicle.mjs";
 
 /** Добавить в общий объект инспектора ins функции этой части (их зовут ядро и другие части). */
 export function installEvents(ins) {
@@ -307,8 +308,8 @@ export function installEvents(ins) {
   /** Модальная лента всей Летописи Континента с перелётом, копированием Markdown и экспортом в Журнал. */
   function openChronicleFeedModal() {
     const mapId = ctx.mapId();
-    const list = (getMapSlice("chronicle", mapId) || [])
-      .filter(isVisibleToUser)
+    const list = getVisibleChronicle(mapId)
+      .slice()
       .sort((a, b) => (Number(a.worldTime) || 0) - (Number(b.worldTime) || 0));
 
     const buildMd = () => list.map(ev =>
@@ -317,23 +318,23 @@ export function installEvents(ins) {
 
     const rowsHtml = list.length
       ? list.map(ev => `
-          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:7px 9px;border:1px solid rgba(207,176,116,0.22);border-radius:4px;background:rgba(18,20,25,0.72);margin-bottom:6px">
-            <div style="min-width:0;flex:1">
-              <div style="font-size:11px;color:var(--vm-gold);font-weight:600">${escHtml(ev.dateLabel || "—")}${ev.gmOnly ? " · [ГМ]" : ""}</div>
-              <div style="font-size:13px;font-weight:700;color:#f4ecda">${escHtml(ev.title || "Событие")}</div>
-              ${ev.text ? `<div style="font-size:12px;color:#c7c1b3;margin-top:2px;line-height:1.35">${escHtml(ev.text)}</div>` : ""}
+          <div class="vm-cf-row">
+            <div class="vm-cf-main">
+              <div class="vm-cf-date">${escHtml(ev.dateLabel || "—")}${ev.gmOnly ? " · [ГМ]" : ""}</div>
+              <div class="vm-cf-title">${escHtml(ev.title || "Событие")}</div>
+              ${ev.text ? `<div class="vm-cf-text">${escHtml(ev.text)}</div>` : ""}
             </div>
             <button type="button" class="vm-btn vm-btn-xs" data-cf-fly="${escHtml(ev.id)}" title="Показать на карте"><i class="fa-solid fa-location-crosshairs"></i></button>
           </div>
         `).join("")
-      : `<div style="padding:16px;text-align:center;color:var(--vm-dim)">В летописи пока нет записей.</div>`;
+      : `<div class="vm-cf-empty">В летописи пока нет записей.</div>`;
 
     const body = `
-      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+      <div class="vm-cf-bar">
         <button type="button" class="vm-btn gold" data-cf-md ${!list.length ? "disabled" : ""}><i class="fa-solid fa-copy"></i> Скопировать Markdown</button>
         ${isGM() ? `<button type="button" class="vm-btn" data-cf-journal ${!list.length ? "disabled" : ""}><i class="fa-solid fa-book"></i> Сохранить в Журнал</button>` : ""}
       </div>
-      <div style="max-height:56vh;overflow-y:auto;padding-right:4px">${rowsHtml}</div>
+      <div class="vm-cf-list">${rowsHtml}</div>
     `;
 
     openModal(`Летопись Континента (${list.length})`, body, (root, done) => {

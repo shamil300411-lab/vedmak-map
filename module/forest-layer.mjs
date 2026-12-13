@@ -10,7 +10,7 @@
  *  - На лету вырезает мягкие просеки вдоль пользовательских дорог, пользовательских рек и поляны вокруг поселений.
  */
 
-import { MOD_PATH, DEFAULT_MAP_ID, getMapSlice, addForestEdit, addForestEditsBatch, haversineKm } from "./store.mjs";
+import { MOD_PATH, DEFAULT_MAP_ID, getMapSlice, getStoreRevision, addForestEdit, addForestEditsBatch, haversineKm } from "./store.mjs";
 import { getAllVisiblePlaces, probeTerrain, getTerrainProbeSnapshot } from "./places.mjs";
 import { getVisibleRoads, smoothRoadCoords } from "./roads.mjs";
 import { getVisibleRivers } from "./rivers.mjs";
@@ -384,6 +384,7 @@ async function renderForestTileInWorker({
   return await new Promise((resolve, reject) => {
     const onAbort = () => {
       const j = forestWorkerPending.get(jobId);
+      forestWorkerPending.delete(jobId);
       if (j && !j.aborted) {
         j.aborted = true;
         try { w.postMessage({ cmd: "cancel", jobId }); } catch {}
@@ -1128,7 +1129,9 @@ function getCarveShapes(mapId = activeMapId) {
 }
 
 function carveSignature({ clearings, roads, rivers, edits }) {
+  const wayRev = `${getStoreRevision("roadsOverrides")},${getStoreRevision("customRoads")},${getStoreRevision("riversOverrides")},${getStoreRevision("customRivers")}`;
   return clearings.map(c => `${c.id}:${c.lng.toFixed(3)},${c.lat.toFixed(3)}:${c.tier}:${c.scale.toFixed(2)}`).join("|")
+    + "##rv:" + wayRev
     + "##"
     + roads.map(r => `${r.id}:${r.kind}:${r.coords.length}`).join("|")
     + "##"
@@ -1450,7 +1453,7 @@ function renderCanonicalHdForestTile(ctx, z, tx, ty, grid, sprites, parentEntry,
           case 10: pool = latTree > 8.2 ? TREE_POOLS.haak_north : TREE_POOLS.steppe_south; break;
           case 8:  pool = TREE_POOLS.cypress; break;
           case 6:  pool = TREE_POOLS.skellige; break;
-          case 7:  pool = gn < 0.48 ? TREE_POOLS.skellige : (gn < 0.26 ? TREE_POOLS.slavic_pine : TREE_POOLS.slavic); break;
+          case 7:  pool = gn < 0.48 ? TREE_POOLS.skellige : (gn < 0.64 ? TREE_POOLS.slavic_pine : TREE_POOLS.slavic); break;
           case 5:  pool = TREE_POOLS.swamp; break;
           case 1:  pool = gn < 0.64 ? TREE_POOLS.pine : TREE_POOLS.boreal_mixed; break;
           case 3:  pool = TREE_POOLS.dol_blathanna; break;
@@ -1621,8 +1624,9 @@ export function registerContinentForestProtocol(gl) {
       : [];
 
     // Кэшируем только тяжёлые тайлы с пользовательскими правками кисти леса; обычные поляны и Live HD рендерятся за 1-3 мс!
+    const tileWayRev = `${getStoreRevision("roadsOverrides")},${getStoreRevision("customRoads")},${getStoreRevision("riversOverrides")},${getStoreRevision("customRivers")}`;
     const tileLocalKey = hitEdits.length
-      ? `${z}/${tx}/${ty}|`
+      ? `${z}/${tx}/${ty}|rv:${tileWayRev}|`
         + hitClearings.map(c => `${c.id}:${c.lng.toFixed(3)},${c.lat.toFixed(3)}:${c.tier}:${c.scale.toFixed(1)}`).join(",")
         + "|" + hitRoads.map(r => `${r.id}:${r.coords.length}`).join(",")
         + "|" + hitRivers.map(rv => `${rv.id}:${rv.coords.length}`).join(",")

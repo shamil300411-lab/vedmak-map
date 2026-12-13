@@ -747,7 +747,7 @@ export function createMapRuntime({ syncHandleVisibility, pendingPresets = [] } =
       // Игроку — только фишки, которые он видит на карте (не gmOnly и не под туманом), иначе поиск выдаёт врагов.
       const tok = getMapSlice("tokens", activeMapId).find(t => isVisibleToUser(t)
         && !isPointFoggedForUser(t.lng, t.lat, activeMapId)
-        && (t.actorUuid === uuid || (t.isGroup && t.members?.some(m => m.actorUuid === uuid))));
+        && (t.actorUuid === uuid || (t.isGroup && t.members?.some(m => (isGM() || !m.gmOnly) && m.actorUuid === uuid))));
       if (tok) return focusMapTarget({ kind: "token", item: tok, lng: tok.lng, lat: tok.lat, label: tok.name });
       const hz = getVisibleHazards(activeMapId).find(h => h.journalUuid === uuid || h.monsterUuid === uuid);
       if (hz) return focusMapTarget({ kind: "hazard", item: hz, lng: hz.lng, lat: hz.lat, label: hz.name });
@@ -759,10 +759,13 @@ export function createMapRuntime({ syncHandleVisibility, pendingPresets = [] } =
       const exactHz = getVisibleHazards(activeMapId).find(h => normalizeTitle(h.name) === q);
       if (exactHz) return focusMapTarget({ kind: "hazard", item: exactHz, lng: exactHz.lng, lat: exactHz.lat, label: exactHz.name });
       if (activeMapId === DEFAULT_MAP_ID) {
-        const exactRealm = getCanonicalRealms().find(f => normalizeTitle(f.properties.ru) === q);
-        if (exactRealm) {
-          const r = getEffectiveRealm(exactRealm.properties.id, null, activeMapId);
-          if (r) return focusMapTarget({ kind: "realm", item: r, lng: exactRealm.properties.label_lng, lat: exactRealm.properties.label_lat, label: r.ru });
+        for (const f of getCanonicalRealms()) {
+          const r = getEffectiveRealm(f.properties.id, null, activeMapId);
+          if (!r || normalizeTitle(r.ru) !== q) continue;
+          const rLng = Number(r.label_lng ?? f.properties.label_lng);
+          const rLat = Number(r.label_lat ?? f.properties.label_lat);
+          if (!isGM() && Number.isFinite(rLng) && Number.isFinite(rLat) && isPointFoggedForUser(rLng, rLat, activeMapId)) continue;
+          return focusMapTarget({ kind: "realm", item: r, lng: rLng, lat: rLat, label: r.ru });
         }
       }
     }

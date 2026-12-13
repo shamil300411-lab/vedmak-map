@@ -4,9 +4,12 @@
  * Не подгружает тяжёлые модули карты, WASM или геральдику при старте Foundry и при рендере листов/чата!
  */
 
-import { MOD_ID, DEFAULT_MAP_ID, isGM, isVisibleToUser, escHtml, vedmakDate } from "./store-defaults.mjs";
+import { MOD_ID, DEFAULT_MAP_ID, isGM, isVisibleToUser, sanitizeForUser, escHtml, vedmakDate, haversineKm } from "./store-defaults.mjs";
 import { getMapSlice, peekMapSlice, setMapSlice, getHistoryState } from "./store-core.mjs";
-import { emitMapPing, emitSyncView, clearSketches, undoSketchStroke } from "./store-collab.mjs";
+import {
+  emitMapPing, emitSyncView, clearSketches, undoSketchStroke,
+  getProposedRoutes, proposeRoute, removeProposedRoute
+} from "./store-collab.mjs";
 import { exportCampaignState, importCampaignState } from "./store-backup.mjs";
 import { advancePatrolTokens } from "./store-tokens.mjs";
 import { loadWorldBundle } from "./asset-cache.mjs";
@@ -16,15 +19,17 @@ export function normalizeTitle(s) {
 }
 
 let liteMetaPromise = null;
+let cachedLitePlaces = [];
 
 /** Лёгкая загрузка только метаданных поселений и держав из world_bundle (0 WASM, 0 геральдики, 0 дорог/рек!). */
-function loadLightweightLookupMeta() {
+export function loadLightweightLookupMeta() {
   if (!liteMetaPromise) {
     liteMetaPromise = loadWorldBundle()
       .then(bundle => {
         if (!bundle) return { places: [], realms: [] };
+        cachedLitePlaces = Array.isArray(bundle.places) ? bundle.places : [];
         return {
-          places: Array.isArray(bundle.places) ? bundle.places : [],
+          places: cachedLitePlaces,
           realms: Array.isArray(bundle.realms?.features) ? bundle.realms.features : []
         };
       })
@@ -33,8 +38,41 @@ function loadLightweightLookupMeta() {
   return liteMetaPromise;
 }
 
+function isPointFoggedLite(lng, lat, mapId, preFog = null, preTokens = null) {
+  if (isGM()) return false;
+  const st = preFog || peekMapSlice("fog", mapId);
+  if (!st?.enabled) return false;
+  let fogged = false;
+  if (st.preset === "all") fogged = true;
+  else if (st.preset === "east_south" && mapId === DEFAULT_MAP_ID) {
+    if (lat < -13.55 || (lng > 5.35 && lat < 16.8)) fogged = true;
+  }
+  const circles = st.circles;
+  if (circles && circles.length) {
+    for (let i = 0; i < circles.length; i++) {
+      const c = circles[i];
+      if (haversineKm([lng, lat], [c.lng, c.lat]) <= Number(c.radiusKm || 120)) {
+        fogged = c.action === "hide";
+      }
+    }
+  }
+  if (fogged && st.autoParty !== false) {
+    const partyRadius = Number(st.partyRadiusKm || 140);
+    const toks = preTokens || peekMapSlice("tokens", mapId);
+    for (let i = 0; i < toks.length; i++) {
+      const t = toks[i];
+      if (t.party && !t.gmOnly && haversineKm([lng, lat], [t.lng, t.lat]) <= partyRadius) {
+        return false;
+      }
+    }
+  }
+  return fogged;
+}
+
 function getLiteVisiblePlaces(mapId, canonPlaces) {
   const gm = isGM();
+  const fog = gm ? null : peekMapSlice("fog", mapId);
+  const tokens = (!gm && fog?.enabled && fog.autoParty !== false) ? peekMapSlice("tokens", mapId) : null;
   const overrides = peekMapSlice("placesOverrides", mapId) || {};
   const custom = peekMapSlice("customPlaces", mapId) || [];
   const out = [];
@@ -44,7 +82,8 @@ function getLiteVisiblePlaces(mapId, canonPlaces) {
       const ov = overrides[base.id];
       const item = ov ? { ...base, ...ov, ru: ov.ru ?? ov.name ?? base.ru } : base;
       if (!isVisibleToUser(item)) continue;
-      out.push(item);
+      if (!gm && isPointFoggedLite(Number(item.lng), Number(item.lat), mapId, fog, tokens)) continue;
+      out.push(gm ? item : sanitizeForUser(item));
     }
   }
   if (Array.isArray(custom)) {
@@ -52,10 +91,10 @@ function getLiteVisiblePlaces(mapId, canonPlaces) {
       const cp = custom[i];
       const item = { ...cp, ru: cp.ru ?? cp.name ?? "Поселение", custom: true };
       if (!isVisibleToUser(item)) continue;
-      out.push(item);
+      if (!gm && isPointFoggedLite(Number(item.lng), Number(item.lat), mapId, fog, tokens)) continue;
+      out.push(gm ? item : sanitizeForUser(item));
     }
   }
-  if (!gm) return out;
   return out;
 }
 
@@ -87,24 +126,38 @@ function readEstateMapLink(actor) {
   };
 }
 
-/** MAP-3: игроку не показываем фишку или угрозу под туманом войны (туман грузится лениво, вне основного бандла). */
+/** MAP-3: игроку не показываем фишку, угрозу, державу или точку под туманом войны (туман грузится лениво, вне основного бандла). */
 async function hideFoggedTarget(target, mapId) {
-  if (!target || isGM() || !["token", "hazard"].includes(target.kind)) return target;
+  if (!target || isGM() || !["token", "hazard", "realm", "point"].includes(target.kind)) return target;
+  const lng = Number(target.lng), lat = Number(target.lat);
+  if (!Number.isFinite(lng) || !Number.isFinite(lat)) return target;
   const { isPointFoggedForUser } = await import("./fog.mjs");
-  return isPointFoggedForUser(target.lng, target.lat, mapId) ? null : target;
+  return isPointFoggedForUser(lng, lat, mapId) ? null : target;
+}
+
+function resolveLiteRealm(baseProps, mapId) {
+  if (!baseProps) return null;
+  const overrides = peekMapSlice("realmsOverrides", mapId) || {};
+  const ov = overrides[baseProps.id];
+  const merged = ov ? { ...baseProps, ...ov } : { ...baseProps };
+  if (!isVisibleToUser(merged)) return null;
+  return isGM() ? merged : sanitizeForUser(merged);
 }
 
 export function findMapTargetByUuidOrName(mapId, { uuid = "", name = "", doc = null } = {}, meta = null) {
+  const gm = isGM();
   const places = getLiteVisiblePlaces(mapId, meta?.places);
-  const hazards = (peekMapSlice("hazards", mapId) || []).filter(isVisibleToUser);
+  const hazards = (peekMapSlice("hazards", mapId) || []).filter(isVisibleToUser).map(h => (gm ? h : sanitizeForUser(h)));
   const resolvedDoc = doc ?? (uuid ? fromUuidSync(uuid) : null);
   const isEstate = resolvedDoc?.documentName === "Actor" && resolvedDoc?.type === "estate";
 
   if (uuid) {
     const byPlace = places.find(p => p.actorUuid === uuid || p.sceneUuid === uuid || p.journalUuid === uuid);
     if (byPlace) return { kind: "place", item: byPlace, lng: byPlace.lng, lat: byPlace.lat, label: byPlace.ru };
-    const tok = (peekMapSlice("tokens", mapId) || []).find(t => isVisibleToUser(t) && (t.actorUuid === uuid || (t.isGroup && t.members?.some(m => m.actorUuid === uuid))));
-    if (tok) return { kind: "token", item: tok, lng: tok.lng, lat: tok.lat, label: tok.name };
+    const tok = (peekMapSlice("tokens", mapId) || []).find(t =>
+      isVisibleToUser(t) && (t.actorUuid === uuid || (t.isGroup && t.members?.some(m => (gm || !m.gmOnly) && m.actorUuid === uuid)))
+    );
+    if (tok) return { kind: "token", item: gm ? tok : sanitizeForUser(tok), lng: tok.lng, lat: tok.lat, label: tok.name };
     const hz = hazards.find(h => h.journalUuid === uuid || h.monsterUuid === uuid);
     if (hz) return { kind: "hazard", item: hz, lng: hz.lng, lat: hz.lat, label: hz.name };
   }
@@ -133,11 +186,38 @@ export function findMapTargetByUuidOrName(mapId, { uuid = "", name = "", doc = n
     if (exactPlace) return { kind: "place", item: exactPlace, lng: exactPlace.lng, lat: exactPlace.lat, label: exactPlace.ru };
     const exactHz = hazards.find(h => normalizeTitle(h.name) === q);
     if (exactHz) return { kind: "hazard", item: exactHz, lng: exactHz.lng, lat: exactHz.lat, label: exactHz.name };
+    const customRealms = peekMapSlice("customRealms", mapId) || [];
+    for (const cr of customRealms) {
+      if (!isVisibleToUser(cr) || normalizeTitle(cr.ru) !== q) continue;
+      const ring = Array.isArray(cr.coords?.[0]) ? cr.coords[0] : [];
+      let cLng = Number(cr.label_lng), cLat = Number(cr.label_lat);
+      if ((!Number.isFinite(cLng) || !Number.isFinite(cLat)) && ring.length) {
+        let sx = 0, sy = 0, cnt = 0;
+        for (const pt of ring) {
+          if (Array.isArray(pt) && Number.isFinite(Number(pt[0])) && Number.isFinite(Number(pt[1]))) {
+            sx += Number(pt[0]); sy += Number(pt[1]); cnt++;
+          }
+        }
+        if (cnt) { cLng = sx / cnt; cLat = sy / cnt; }
+      }
+      if (Number.isFinite(cLng) && Number.isFinite(cLat)) {
+        const item = gm ? { ...cr, custom: true } : sanitizeForUser({ ...cr, custom: true });
+        return { kind: "realm", id: cr.id, item, lng: cLng, lat: cLat, label: cr.ru };
+      }
+    }
     if (mapId === DEFAULT_MAP_ID && Array.isArray(meta?.realms)) {
-      const exactRealm = meta.realms.find(f => normalizeTitle(f.properties?.ru) === q);
-      if (exactRealm?.properties) {
-        const p = exactRealm.properties;
-        return { kind: "realm", id: p.id, item: p, lng: p.label_lng, lat: p.label_lat, label: p.ru };
+      for (const f of meta.realms) {
+        const r = resolveLiteRealm(f.properties, mapId);
+        if (r && normalizeTitle(r.ru) === q) {
+          return {
+            kind: "realm",
+            id: r.id,
+            item: r,
+            lng: r.label_lng ?? f.properties?.label_lng,
+            lat: r.label_lat ?? f.properties?.label_lat,
+            label: r.ru
+          };
+        }
       }
     }
   }
@@ -146,9 +226,16 @@ export function findMapTargetByUuidOrName(mapId, { uuid = "", name = "", doc = n
     const realmId = ESTATE_REGION_TO_REALM[resolvedDoc.system?.region];
     if (realmId) {
       const realmFeat = meta.realms.find(f => f.properties?.id === realmId);
-      if (realmFeat?.properties) {
-        const p = realmFeat.properties;
-        return { kind: "realm", id: p.id, item: p, lng: p.label_lng, lat: p.label_lat, label: `${resolvedDoc.name} (${p.ru})` };
+      const r = resolveLiteRealm(realmFeat?.properties, mapId);
+      if (r) {
+        return {
+          kind: "realm",
+          id: r.id,
+          item: r,
+          lng: r.label_lng ?? realmFeat.properties?.label_lng,
+          lat: r.label_lat ?? realmFeat.properties?.label_lat,
+          label: `${resolvedDoc.name} (${r.ru})`
+        };
       }
     }
   }
@@ -514,6 +601,14 @@ export function buildPublicApi(host) {
       const rt = await host.ensureRuntime();
       return rt.focusByLookup({ name });
     },
+    getPlaces: (mapId = host.getMapId()) => {
+      if (!cachedLitePlaces.length) loadLightweightLookupMeta();
+      return getLiteVisiblePlaces(mapId, cachedLitePlaces);
+    },
+    getPlacesAsync: async (mapId = host.getMapId()) => {
+      const meta = await loadLightweightLookupMeta();
+      return getLiteVisiblePlaces(mapId, meta.places);
+    },
     rollEncounter: async (lng, lat, opts = {}) => {
       const rt = await host.ensureRuntime();
       return rt.rollEncounter(lng, lat, opts);
@@ -566,6 +661,17 @@ export function buildPublicApi(host) {
       return rt.clearPlannedRoute(mapId);
     },
     framePlannedRoute: (mapId = host.getMapId()) => host.getRuntime()?.framePlannedRoute?.(mapId),
+    stepTravelRoute: async (routeCoords, fromFrac, toFrac, opts = {}) => {
+      const { stepTravelRoute } = await import("./ruler.mjs");
+      return stepTravelRoute(routeCoords, fromFrac, toFrac, { mapId: host.getMapId(), ...opts });
+    },
+    getProposedRoutes: (mapId = host.getMapId()) => getProposedRoutes(mapId),
+    proposeRoute: (proposal, mapId = host.getMapId()) => proposeRoute(proposal, mapId),
+    removeProposedRoute: (proposalId, mapId = host.getMapId()) => removeProposedRoute(proposalId, mapId),
+    approveProposedRoute: async (proposalId, mapId = host.getMapId(), opts = {}) => {
+      const { approveProposalWithWaypoints } = await import("./ruler.mjs");
+      return approveProposalWithWaypoints(proposalId, mapId, opts);
+    },
     clearSketches: (onlyOwn = false, mapId = host.getMapId()) => clearSketches(mapId, onlyOwn),
     undoSketch: (mapId = host.getMapId()) => undoSketchStroke(mapId),
     setMode: m => host.getRuntime()?.setMode?.(m),

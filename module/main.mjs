@@ -12,7 +12,7 @@ import { advancePatrolTokens } from "./store-tokens.mjs";
 import { registerSocketHandler, onMapPing, onSyncView } from "./store-collab.mjs";
 import { ensureCampaignBackupSynced } from "./store-backup.mjs";
 import { warmGzipAssetToDisk, warmStartTilesPackToDisk } from "./asset-cache.mjs";
-import { registerFoundryIntegrations, buildPublicApi } from "./main-api.mjs";
+import { registerFoundryIntegrations, buildPublicApi, loadLightweightLookupMeta } from "./main-api.mjs";
 
 let runtime = null;
 let runtimePromise = null;
@@ -167,6 +167,7 @@ Hooks.once("ready", () => {
 
   registerFoundryIntegrations(bootHost);
   game.vedmakMap = buildPublicApi(bootHost);
+  loadLightweightLookupMeta().catch(() => {});
 
   // Автопродвижение патрулей и караванов при смене дней в календаре (только активный ведущий)
   let lastPatrolDay = Math.floor((game.time?.worldTime ?? 0) / 86400);

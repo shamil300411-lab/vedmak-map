@@ -5,14 +5,17 @@
  */
 
 import {
-  MOD_ID, DEFAULT_MAP_ID, isGM, isVisibleToUser, escHtml, getViewPrefs, setViewPrefs, emitSyncView,
-  getMapSlice, getPlannedRoute, clearPlannedRoute, advancePatrolTokens,
+  MOD_ID, DEFAULT_MAP_ID, isGM, isVisibleToUser, sanitizeForUser, escHtml, getViewPrefs, setViewPrefs, emitSyncView,
+  getMapSlice, getPlannedRoute, clearPlannedRoute, getProposedRoutes, removeProposedRoute, advancePatrolTokens,
   isPlayerSketchesAllowed, setPlayerSketchesAllowed, canUserSketch, undoSketchStroke, clearSketches,
   undoForestEdit, clearForestEdits, getHistoryState
 } from "./store.mjs";
 import { getAllVisiblePlaces } from "./places.mjs";
 import { getCanonicalRealms, getEffectiveRealm } from "./realms.mjs";
-import { framePlannedRoute } from "./ruler.mjs";
+import { getVisibleHazards } from "./hazards.mjs";
+import { getVisibleChronicle } from "./chronicle.mjs";
+import { isPointFoggedForUser } from "./fog.mjs";
+import { framePlannedRoute, frameProposedRoute, approveProposalWithWaypoints } from "./ruler.mjs";
 import { ATMOSPHERE_MODES, applyAtmosphere } from "./atmosphere.mjs";
 import { FOREST_STYLES } from "./forest-layer.mjs";
 import { SKETCH_COLORS, SKETCH_WIDTHS } from "./sketches.mjs";
@@ -519,15 +522,31 @@ export function createMapUI(host) {
         </aside>
 
         <button type="button" class="vm-compass-rose" data-vm-compass title="Роза ветров Континента (клик — выровнять на Север)">
-          <svg viewBox="0 0 80 80" width="56" height="56" aria-hidden="true">
-            <circle cx="40" cy="40" r="34" fill="rgba(16,18,23,0.78)" stroke="#cfb074" stroke-width="1.4"/>
-            <circle cx="40" cy="40" r="28" fill="none" stroke="rgba(207,176,116,0.38)" stroke-width="0.9" stroke-dasharray="2 2"/>
-            <polygon points="40,7 45,35 40,31 35,35" fill="#e8c06c"/>
-            <polygon points="40,73 44,45 40,49 36,45" fill="#9d978a"/>
-            <polygon points="7,40 35,36 31,40 35,44" fill="#9d978a"/>
-            <polygon points="73,40 45,36 49,40 45,44" fill="#9d978a"/>
-            <circle cx="40" cy="40" r="5.2" fill="#181a20" stroke="#e8c06c" stroke-width="1.3"/>
-            <text x="40" y="18" text-anchor="middle" fill="#f4ecda" font-size="8.5" font-weight="700" font-family="Witcher SC, Georgia, serif">С</text>
+          <svg viewBox="0 0 80 80" width="58" height="58" aria-hidden="true">
+            <defs>
+              <radialGradient id="vm-cmp-bg" cx="42%" cy="32%" r="68%">
+                <stop offset="0%" stop-color="#2c2e34"/>
+                <stop offset="68%" stop-color="#141619"/>
+                <stop offset="100%" stop-color="#090a0c"/>
+              </radialGradient>
+              <linearGradient id="vm-cmp-brass" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#f6e3a6"/>
+                <stop offset="50%" stop-color="#c9a352"/>
+                <stop offset="100%" stop-color="#7a5a25"/>
+              </linearGradient>
+            </defs>
+            <circle cx="40" cy="40" r="36" fill="#060708"/>
+            <circle cx="40" cy="40" r="34.5" fill="url(#vm-cmp-bg)" stroke="url(#vm-cmp-brass)" stroke-width="1.8"/>
+            <circle cx="40" cy="40" r="29" fill="none" stroke="rgba(201,163,82,0.34)" stroke-width="0.9" stroke-dasharray="2 2"/>
+            <polygon points="40,18 43,37 62,40 43,43 40,62 37,43 18,40 37,37" fill="#47443d" opacity="0.55"/>
+            <polygon points="40,6 45,35 40,31" fill="#c94b31"/>
+            <polygon points="40,6 35,35 40,31" fill="#f0d68f"/>
+            <polygon points="40,74 44,45 40,49 36,45" fill="#9b958a"/>
+            <polygon points="6,40 35,36 31,40 35,44" fill="#9b958a"/>
+            <polygon points="74,40 45,36 49,40 45,44" fill="#9b958a"/>
+            <circle cx="40" cy="40" r="5.2" fill="#14161a" stroke="#f0d68f" stroke-width="1.4"/>
+            <circle cx="40" cy="40" r="1.8" fill="#c9a352"/>
+            <text x="40" y="21" text-anchor="middle" fill="#fdf9ef" font-size="8.5" font-weight="700" font-family="Vedmak Display, Witcher SC, Georgia, serif">С</text>
           </svg>
         </button>
 
@@ -639,33 +658,90 @@ export function createMapUI(host) {
       const query = q.trim().toLowerCase();
       if (!query) { searchRes.classList.remove("show"); return; }
       const mapId = host.getMapId();
+      const gm = isGM();
       const hits = [];
       for (const p of getAllVisiblePlaces(mapId)) {
+        if (!gm && !p.personal && isPointFoggedForUser(Number(p.lng), Number(p.lat), mapId)) continue;
         if (String(p.ru || "").toLowerCase().includes(query)) {
-          hits.push({ kind: "place", label: p.ru, sub: p.personal ? "Личная метка" : "Поселение", lng: p.lng, lat: p.lat, item: p });
+          hits.push({
+            kind: "place",
+            label: p.ru,
+            sub: p.personal ? "Личная метка" : (p.partyPin ? "Метка партии" : "Поселение"),
+            lng: p.lng,
+            lat: p.lat,
+            item: gm ? p : sanitizeForUser(p)
+          });
         }
       }
       if (mapId === DEFAULT_MAP_ID) {
         for (const f of getCanonicalRealms()) {
           const r = getEffectiveRealm(f.properties.id, null, mapId);
-          if (r && String(r.ru || "").toLowerCase().includes(query)) {
-            hits.push({ kind: "realm", label: r.ru, sub: "Королевство", lng: f.properties.label_lng, lat: f.properties.label_lat, item: r });
+          if (!r) continue;
+          const rLng = Number(r.label_lng ?? f.properties.label_lng);
+          const rLat = Number(r.label_lat ?? f.properties.label_lat);
+          if (!gm && Number.isFinite(rLng) && Number.isFinite(rLat) && isPointFoggedForUser(rLng, rLat, mapId)) continue;
+          if (String(r.ru || "").toLowerCase().includes(query)) {
+            hits.push({ kind: "realm", label: r.ru, sub: "Королевство", lng: rLng, lat: rLat, item: gm ? r : sanitizeForUser(r) });
           }
         }
       }
+      for (const rawCr of (getMapSlice("customRealms", mapId) || [])) {
+        if (!isVisibleToUser(rawCr)) continue;
+        const ring = Array.isArray(rawCr.coords?.[0]) ? rawCr.coords[0] : [];
+        let cLng = Number(rawCr.label_lng);
+        let cLat = Number(rawCr.label_lat);
+        if ((!Number.isFinite(cLng) || !Number.isFinite(cLat)) && ring.length) {
+          let sx = 0, sy = 0, cnt = 0;
+          for (const pt of ring) {
+            if (Array.isArray(pt) && Number.isFinite(Number(pt[0])) && Number.isFinite(Number(pt[1]))) {
+              sx += Number(pt[0]); sy += Number(pt[1]); cnt++;
+            }
+          }
+          if (cnt) { cLng = sx / cnt; cLat = sy / cnt; }
+        }
+        if (!gm && Number.isFinite(cLng) && Number.isFinite(cLat) && isPointFoggedForUser(cLng, cLat, mapId)) continue;
+        const r = gm ? { ...rawCr, custom: true } : sanitizeForUser({ ...rawCr, custom: true });
+        if (String(r.ru || "").toLowerCase().includes(query)) {
+          hits.push({ kind: "realm", label: r.ru, sub: "Область", lng: cLng, lat: cLat, item: r });
+        }
+      }
       for (const tok of (getMapSlice("tokens", mapId) || []).filter(isVisibleToUser)) {
+        if (!gm && isPointFoggedForUser(Number(tok.lng), Number(tok.lat), mapId)) continue;
         if (String(tok.name || "").toLowerCase().includes(query)) {
-          hits.push({ kind: "token", label: tok.name, sub: tok.isGroup ? "Группа / отряд" : "Фишка", lng: tok.lng, lat: tok.lat, item: tok });
+          hits.push({
+            kind: "token",
+            label: tok.name,
+            sub: tok.isGroup ? "Группа / отряд" : "Фишка",
+            lng: tok.lng,
+            lat: tok.lat,
+            item: gm ? tok : sanitizeForUser(tok)
+          });
         }
       }
-      for (const hz of (getMapSlice("hazards", mapId) || []).filter(isVisibleToUser)) {
+      for (const hz of getVisibleHazards(mapId)) {
+        if (!gm && isPointFoggedForUser(Number(hz.lng), Number(hz.lat), mapId)) continue;
         if (String(hz.name || "").toLowerCase().includes(query) || String(hz.desc || "").toLowerCase().includes(query)) {
-          hits.push({ kind: "hazard", label: hz.name, sub: "Угроза / заказ", lng: hz.lng, lat: hz.lat, item: hz });
+          hits.push({
+            kind: "hazard",
+            label: hz.name,
+            sub: "Угроза / заказ",
+            lng: hz.lng,
+            lat: hz.lat,
+            item: gm ? hz : sanitizeForUser(hz)
+          });
         }
       }
-      for (const ch of (getMapSlice("chronicle", mapId) || []).filter(isVisibleToUser)) {
+      for (const ch of getVisibleChronicle(mapId)) {
+        if (!gm && Number.isFinite(Number(ch.lng)) && Number.isFinite(Number(ch.lat)) && isPointFoggedForUser(Number(ch.lng), Number(ch.lat), mapId)) continue;
         if (String(ch.title || "").toLowerCase().includes(query) || String(ch.text || "").toLowerCase().includes(query)) {
-          hits.push({ kind: "chronicle", label: ch.title, sub: `Летопись · ${ch.dateLabel || ""}`, lng: ch.lng, lat: ch.lat, item: ch });
+          hits.push({
+            kind: "chronicle",
+            label: ch.title,
+            sub: `Летопись · ${ch.dateLabel || ""}`,
+            lng: ch.lng,
+            lat: ch.lat,
+            item: gm ? ch : sanitizeForUser(ch)
+          });
         }
       }
       for (const a of game.actors ?? []) {
@@ -750,13 +826,56 @@ export function createMapUI(host) {
   function syncPlannedRoutePill() {
     if (!planPillEl) return;
     const activeMapId = host.getMapId();
-    const plan = getViewPrefs().showPlannedRoute !== false ? getPlannedRoute(activeMapId) : null;
-    if (!plan) {
-      planPillEl.classList.remove("show");
+    const showPlan = getViewPrefs().showPlannedRoute !== false;
+    const plan = showPlan ? getPlannedRoute(activeMapId) : null;
+    const proposals = showPlan ? getProposedRoutes(activeMapId) : [];
+    const gm = isGM();
+
+    if (!plan && !proposals.length) {
+      planPillEl.classList.remove("show", "is-proposal");
       planPillEl.innerHTML = "";
       return;
     }
-    const gm = isGM();
+
+    if (!plan && proposals.length > 0) {
+      const prop = proposals[proposals.length - 1];
+      const title = (prop.from && prop.to) ? `${prop.from} → ${prop.to}` : (prop.to || prop.from || "Предложенный путь");
+      const canRemove = gm || (prop.authorId && prop.authorId === game.user?.id);
+      planPillEl.classList.add("is-proposal");
+      planPillEl.style.setProperty("--plan-col", "#e6a654");
+      planPillEl.innerHTML = `
+        <span class="vm-plan-dot"></span>
+        <span class="vm-plan-txt">
+          <b>Предложение (${escHtml(prop.authorName || "Игрок")}): ${escHtml(title)}</b>
+          <small>${prop.km} км${prop.daysLabel ? ` · ~${escHtml(prop.daysLabel)}` : ""}${proposals.length > 1 ? ` · всего предложений: ${proposals.length}` : ""}</small>
+        </span>
+        <div class="vm-plan-acts">
+          <button type="button" class="vm-btn vm-btn-xs" data-pp-frame-prop="${escHtml(prop.id)}" title="Показать предложенный маршрут целиком"><i class="fa-solid fa-expand"></i></button>
+          ${gm ? `
+            <button type="button" class="vm-btn vm-btn-xs gold" data-pp-approve-prop="${escHtml(prop.id)}" title="Утвердить как общий «План пути»"><i class="fa-solid fa-check"></i> Утвердить</button>
+            <button type="button" class="vm-btn vm-btn-xs danger" data-pp-reject-prop="${escHtml(prop.id)}" title="Отклонить предложение"><i class="fa-solid fa-xmark"></i></button>
+            ${proposals.length > 1 ? `<button type="button" class="vm-btn vm-btn-xs" data-pp-open-props title="Открыть все предложения в линейке">+${proposals.length - 1}</button>` : ""}
+          ` : (canRemove ? `<button type="button" class="vm-btn vm-btn-xs danger" data-pp-reject-prop="${escHtml(prop.id)}" title="Отозвать своё предложение"><i class="fa-solid fa-xmark"></i></button>` : "")}
+        </div>
+      `;
+      planPillEl.classList.add("show");
+      planPillEl.querySelector("[data-pp-frame-prop]")?.addEventListener("click", () => frameProposedRoute(host.getMap(), prop.id, activeMapId));
+      planPillEl.querySelector("[data-pp-approve-prop]")?.addEventListener("click", async () => {
+        const saved = await approveProposalWithWaypoints(prop.id, activeMapId);
+        if (saved) {
+          showMapToast(`Маршрут «${saved.title}» утверждён как план пути`, "fa-check");
+          framePlannedRoute(host.getMap(), activeMapId);
+        }
+      });
+      planPillEl.querySelector("[data-pp-reject-prop]")?.addEventListener("click", async () => {
+        const ok = await removeProposedRoute(prop.id, activeMapId);
+        if (ok) showMapToast(gm ? "Предложение маршрута отклонено" : "Предложение маршрута отозвано", "fa-xmark");
+      });
+      planPillEl.querySelector("[data-pp-open-props]")?.addEventListener("click", () => host.getRuler()?.setActive?.(true));
+      return;
+    }
+
+    planPillEl.classList.remove("is-proposal");
     const col = plan.color || "#5ed6b8";
     planPillEl.style.setProperty("--plan-col", col);
     planPillEl.innerHTML = `
@@ -767,6 +886,7 @@ export function createMapUI(host) {
       </span>
       <div class="vm-plan-acts">
         <button type="button" class="vm-btn vm-btn-xs" data-pp-frame title="Показать весь планируемый маршрут целиком"><i class="fa-solid fa-expand"></i></button>
+        ${gm && proposals.length ? `<button type="button" class="vm-btn vm-btn-xs vm-prop-badge-btn" data-pp-open-props title="Новые предложенные маршруты игроков (${proposals.length})"><i class="fa-solid fa-paper-plane"></i> +${proposals.length}</button>` : ""}
         ${gm ? `
           <button type="button" class="vm-btn vm-btn-xs gold" data-pp-edit title="Открыть маршрут в линейке (изменить или начать поход)"><i class="fa-solid fa-compass-drafting"></i></button>
           <button type="button" class="vm-btn vm-btn-xs" data-pp-sync title="Показать этот участок карты всем игрокам"><i class="fa-solid fa-eye"></i></button>
@@ -776,6 +896,7 @@ export function createMapUI(host) {
     `;
     planPillEl.classList.add("show");
     planPillEl.querySelector("[data-pp-frame]")?.addEventListener("click", () => framePlannedRoute(host.getMap(), activeMapId));
+    planPillEl.querySelector("[data-pp-open-props]")?.addEventListener("click", () => host.getRuler()?.setActive?.(true));
     planPillEl.querySelector("[data-pp-edit]")?.addEventListener("click", () => host.getRuler()?.loadPlannedRoute?.());
     planPillEl.querySelector("[data-pp-sync]")?.addEventListener("click", () => {
       framePlannedRoute(host.getMap(), activeMapId);

@@ -416,13 +416,14 @@ export function installRoutes(ins) {
         root.querySelector("[data-enc-ambush]")?.addEventListener("click", async () => {
           const biome = resolveEncounterContinentBiome(cur);
           done();
-          await game.vedmak?.continent?.openBiomeAmbushScene?.({
+          const scene = await game.vedmak?.continent?.openBiomeAmbushScene?.({
             biomeKey: biome,
             realmName: cur.regionLabel || "",
             encounter: cur,
             pullParty: true,
             openBuilder: true
           });
+          if (scene) ctx.closeCurtain?.();
         });
         root.querySelector("[data-enc-builder]")?.addEventListener("click", () => {
           const biome = resolveEncounterContinentBiome(cur);

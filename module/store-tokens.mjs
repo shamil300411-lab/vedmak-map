@@ -327,6 +327,7 @@ export function sanitizePatrol(patrol) {
     enabled: patrol.enabled !== false,
     speedKmDay: Math.max(5, Math.min(300, Math.round(Number(patrol.speedKmDay) || 28))),
     mode: patrol.mode === "loop" ? "loop" : "bounce",
+    points,
     segIdx: Math.max(0, Math.min(points.length - 2, Math.floor(Number(patrol.segIdx) || 0))),
     segT: Math.max(0, Math.min(1, Number(patrol.segT) || 0)),
     dir: Number(patrol.dir) < 0 ? -1 : 1
@@ -369,7 +370,7 @@ export async function advancePatrolTokens(days = 1, mapId = DEFAULT_MAP_ID) {
     while (remKm > 0.01 && guard++ < 64) {
       const a = p.points[idx];
       const b = p.points[idx + 1];
-      const segKm = Math.max(0.5, haversineKm(a.lng, a.lat, b.lng, b.lat));
+      const segKm = Math.max(0.5, haversineKm([a.lng, a.lat], [b.lng, b.lat]));
       if (dir > 0) {
         const leftKm = (1 - t) * segKm;
         if (remKm < leftKm) {

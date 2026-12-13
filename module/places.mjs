@@ -6,7 +6,7 @@
  */
 
 import {
-  MOD_ID, MOD_PATH, DEFAULT_MAP_ID, isGM, isVisibleToUser, sanitizeForUser,
+  MOD_ID, MOD_PATH, DEFAULT_MAP_ID, isGM, isVisibleToUser, sanitizeForUser, escHtml,
   getMapSlice, peekMapSlice, getStoreRevision, getPersonalPins, getPartyPins, getViewPrefs,
   patchPlaceOverride, upsertCustomPlace, deletePlace, upsertPersonalPin, upsertPartyPin
 } from "./store.mjs";
@@ -42,7 +42,7 @@ let labelsData = null;
 let stampsCatalog = [];
 let stampsCatalogById = new Map();
 let terrainProbe = null;
-let loadedCustomImages = new Set();
+const loadedCustomImagesByMap = new WeakMap();
 
 function decodeProbeChannel(raw, expectedLen) {
   if (!raw) return null;
@@ -856,7 +856,7 @@ export async function upgradeStampsToHd(map) {
 }
 
 export async function registerAllStamps(map, mapId = DEFAULT_MAP_ID, { deferHd = false } = {}) {
-  loadedCustomImages = new Set();
+  loadedCustomImagesByMap.delete(map);
   registerInstantPlaceSprites(map);
 
   // 1. Загружаем базовый HD-атлас 132 не-HD штампов (288×288 @4x, 1.95 МБ — 0 дублей с atlas_hd.webp!);
@@ -1030,13 +1030,26 @@ export function getPlaceById(id, mapId = DEFAULT_MAP_ID) {
 
 /** Загружает пользовательские картинки customImg, если ГМ указал свой путь к файлу. */
 async function ensureCustomStampImages(map, places) {
+  let imgMap = loadedCustomImagesByMap.get(map);
+  if (!imgMap) {
+    imgMap = new Map();
+    loadedCustomImagesByMap.set(map, imgMap);
+  }
   const tasks = [];
   for (const p of places) {
     if (!p.customImg) continue;
     const imgKey = `cust_${p.id}`;
-    if (!map.hasImage(imgKey) && !loadedCustomImages.has(imgKey)) {
-      loadedCustomImages.add(imgKey);
-      tasks.push(loadImg(map, imgKey, p.customImg, 2));
+    const prevUrl = imgMap.get(imgKey);
+    if (!map.hasImage(imgKey) || prevUrl !== p.customImg) {
+      imgMap.set(imgKey, p.customImg);
+      if (map.hasImage(imgKey)) {
+        try { map.removeImage(imgKey); } catch { /* ignore */ }
+      }
+      tasks.push(
+        loadImg(map, imgKey, p.customImg, 2).then(() => {
+          if (!map.hasImage(imgKey) && imgMap.get(imgKey) === p.customImg) imgMap.delete(imgKey);
+        })
+      );
     }
   }
   if (tasks.length) await Promise.all(tasks);
@@ -1128,7 +1141,8 @@ function buildStaticGeoLabels() {
 }
 
 export function addPlacesAndLabelLayers(map) {
-  const stat = buildStaticGeoLabels();
+  const isContinent = (map._vmMapId || DEFAULT_MAP_ID) === DEFAULT_MAP_ID;
+  const stat = isContinent ? buildStaticGeoLabels() : { lakes: EMPTY_FC, seas: EMPTY_FC, landforms: EMPTY_FC };
 
   map.addSource("vm-src-lakes", { type: "geojson", data: stat.lakes, maxzoom: 8 });
   map.addSource("vm-src-seas", { type: "geojson", data: stat.seas, maxzoom: 8 });
@@ -1600,8 +1614,8 @@ export function setupPlaceDragging(map, ctx) {
     }
     el.innerHTML = `
       <span class="vm-dpg-cross" aria-hidden="true"></span>
-      <img src="${imgUrl}" alt="" style="width:${sizePx}px;height:auto">
-      <span class="vm-dpg-lbl">${place.ru ? String(place.ru).replace(/[<>&"]/g, "") : ""}</span>
+      <img src="${escHtml(imgUrl)}" alt="" style="width:${sizePx}px;height:auto">
+      <span class="vm-dpg-lbl">${place.ru ? escHtml(place.ru) : ""}</span>
     `;
     const x = clientX - sRect.left;
     const y = clientY - sRect.top;
@@ -1752,6 +1766,7 @@ export async function savePlaceForm(place, formData, mapId = DEFAULT_MAP_ID) {
     gmOnly: !!formData.gmOnly,
     actorUuid: formData.actorUuid || "",
     sceneUuid: formData.sceneUuid || "",
+    sceneLevelId: String(formData.sceneLevelId ?? ""),
     journalUuid: formData.journalUuid || "",
     customImg: formData.customImg || "",
     deleted: false

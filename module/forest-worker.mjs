@@ -437,7 +437,7 @@ function renderCanonicalHdForestTile(ctx, z, tx, ty, parentEntry, p8OffX, p8OffY
           case 10: pool = latTree > 8.2 ? TREE_POOLS.haak_north : TREE_POOLS.steppe_south; break;
           case 8:  pool = TREE_POOLS.cypress; break;
           case 6:  pool = TREE_POOLS.skellige; break;
-          case 7:  pool = gn < 0.48 ? TREE_POOLS.skellige : (gn < 0.26 ? TREE_POOLS.slavic_pine : TREE_POOLS.slavic); break;
+          case 7:  pool = gn < 0.48 ? TREE_POOLS.skellige : (gn < 0.64 ? TREE_POOLS.slavic_pine : TREE_POOLS.slavic); break;
           case 5:  pool = TREE_POOLS.swamp; break;
           case 1:  pool = gn < 0.64 ? TREE_POOLS.pine : TREE_POOLS.boreal_mixed; break;
           case 3:  pool = TREE_POOLS.dol_blathanna; break;

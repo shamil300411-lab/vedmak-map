@@ -121,11 +121,26 @@ export async function setViewPrefs(patch) {
 const EMPTY_OBJ = Object.freeze({});
 const EMPTY_ARR = Object.freeze([]);
 
+/** Проверяет, соответствует ли значение среза ожидаемой схеме из DEFAULT_SLICES (защита от битых настроек и импорта). */
+export function isValidSliceShape(key, val) {
+  if (key === "plannedRoute") {
+    return val === null || (typeof val === "object" && !Array.isArray(val));
+  }
+  const def = DEFAULT_SLICES[key]?.();
+  if (Array.isArray(def)) return Array.isArray(val);
+  if (def && typeof def === "object") {
+    if (!val || typeof val !== "object" || Array.isArray(val)) return false;
+    if (key === "fog" && val.circles !== undefined && !Array.isArray(val.circles)) return false;
+    return true;
+  }
+  return val !== undefined;
+}
+
 /** Быстрое чтение среза БЕЗ `deepClone` (только для чтения в горячих циклах рендера тайлов и кэшей!). */
 export function peekMapSlice(key, mapId = DEFAULT_MAP_ID) {
   const all = game.settings.get(MOD_ID, key);
-  const val = all ? all[mapId] : undefined;
-  if (val === undefined) {
+  const val = (all && typeof all === "object" && !Array.isArray(all)) ? all[mapId] : undefined;
+  if (val === undefined || !isValidSliceShape(key, val)) {
     const def = DEFAULT_SLICES[key]?.();
     if (Array.isArray(def) && def.length === 0) return EMPTY_ARR;
     if (def && typeof def === "object" && Object.keys(def).length === 0) return EMPTY_OBJ;
@@ -133,16 +148,17 @@ export function peekMapSlice(key, mapId = DEFAULT_MAP_ID) {
   }
   if (key === "fog" || key === "borderPalette") {
     const def = DEFAULT_SLICES[key]();
-    if (val && typeof val === "object" && !Array.isArray(val)) return { ...def, ...val };
+    return { ...def, ...val };
   }
   return val;
 }
 
 export function getMapSlice(key, mapId = DEFAULT_MAP_ID) {
-  const all = game.settings.get(MOD_ID, key) ?? {};
+  const rawAll = game.settings.get(MOD_ID, key);
+  const all = (rawAll && typeof rawAll === "object" && !Array.isArray(rawAll)) ? rawAll : {};
   const val = all[mapId];
   const def = DEFAULT_SLICES[key]();
-  if (val === undefined) return def;
+  if (val === undefined || !isValidSliceShape(key, val)) return def;
   // Для объектных настроек (палитра границ, туман) мягко дополняем новыми полями по умолчанию при обновлении модуля
   if (def && !Array.isArray(def) && typeof def === "object" && Object.keys(def).length > 0 && val && typeof val === "object" && !Array.isArray(val)) {
     return { ...def, ...foundry.utils.deepClone(val) };

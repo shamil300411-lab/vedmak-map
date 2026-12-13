@@ -114,6 +114,34 @@ export function installBorders(ins) {
     const heroStandings = collectHeroFactionStandings(fac, contractsApi);
     const hasStandings = heroStandings.length > 0;
     const showHunt = canOpenMapHunt();
+    const realmWantedHtml = (() => {
+      let enabled = false;
+      try { enabled = Boolean(game.settings?.get?.("vedmak", "wantedHeat")); } catch { return ""; }
+      if (!enabled) return "";
+      const wKey = game.vedmak?.continent?.wantedRegionForRealm?.(realm) ?? "";
+      if (!wKey) return "";
+      const gm = isGM();
+      const hits = [];
+      for (const a of game.actors ?? []) {
+        if (a.type !== "character" || !a.hasPlayerOwner) continue;
+        if (!gm && !a.isOwner) continue;
+        const heat = Math.max(0, Math.min(5, Math.round((Number(a.system?.wanted?.[wKey]?.heat ?? 0)) * 2) / 2));
+        if (heat >= 0.5) hits.push({ name: a.name, heat, level: Math.floor(heat) });
+      }
+      if (!hits.length) return "";
+      hits.sort((a, b) => b.heat - a.heat || a.name.localeCompare(b.name, "ru"));
+      return `
+        <div class="vm-section">
+          <div class="vm-section-title">
+            <span>Личный розыск в крае</span>
+            <button type="button" class="vm-btn vm-btn-xs gold" data-rlm-wanted="${escHtml(wKey)}"><i class="fa-solid fa-fire"></i> Розыск</button>
+          </div>
+          <div class="vm-rep-pills">
+            ${hits.map(h => `<span class="vm-rep-pill ${h.level >= 3 ? "t-bad" : h.level >= 1 ? "t-warn" : "t-neu"}">${escHtml(h.name)}: <b>Ур. ${h.level} (${h.heat})</b></span>`).join("")}
+          </div>
+        </div>
+      `;
+    })();
 
     inspectorEl.innerHTML = `
       <div class="vm-ins-head">
@@ -152,6 +180,7 @@ export function installBorders(ins) {
             <p class="vm-ins-parch-txt">${escHtml(realm.desc)}</p>
           </div>
         ` : ""}
+        ${realmWantedHtml}
         ${realmPlaces.length ? `
           <div class="vm-section">
             <div class="vm-section-title">Ключевые места края</div>
@@ -224,6 +253,10 @@ export function installBorders(ins) {
     `;
     inspectorEl.classList.add("show");
     inspectorEl.querySelector("[data-ins-close]").onclick = closeInspector;
+    inspectorEl.querySelector("[data-rlm-wanted]")?.addEventListener("click", ev => {
+      game.vedmak?.contracts?.open?.({ tab: "wanted", region: ev.currentTarget.dataset.rlmWanted });
+      ctx.closeCurtain?.();
+    });
     inspectorEl.querySelector("[data-rlm-forage]")?.addEventListener("click", () => {
       game.vedmak?.continent?.openMapForageDialog?.({
         lng: centerLng,
@@ -414,6 +447,10 @@ export function installBorders(ins) {
     `;
     inspectorEl.classList.add("show");
     inspectorEl.querySelector("[data-ins-close]").onclick = closeInspector;
+    inspectorEl.querySelector("[data-rlm-wanted]")?.addEventListener("click", ev => {
+      game.vedmak?.contracts?.open?.({ tab: "wanted", region: ev.currentTarget.dataset.rlmWanted });
+      ctx.closeCurtain?.();
+    });
 
     let colorTouched = !!(edge.custom || edge.hasCustomColor);
     bindColorPickers(inspectorEl, key => { if (key === "edgMain") colorTouched = true; });

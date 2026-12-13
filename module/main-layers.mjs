@@ -239,6 +239,7 @@ export function createLayersManager(host) {
     refreshFogLayer(map, activeMapId);
     refreshTokensLayer(map, tokenLayerOpts(map));
     refreshKingdomLayer(map, kingdomLayerOpts());
+    host.getWeatherFx()?.invalidate?.();
     host.getRuler()?.refresh();
   }
 
@@ -342,7 +343,12 @@ export function createLayersManager(host) {
       refreshForestCarving(map, activeMapId, true);
       return;
     }
-    if (key === "hazards") { refreshHazardsLayer(map, activeMapId); ruler?.refresh(); return; }
+    if (key === "hazards") {
+      refreshHazardsLayer(map, activeMapId);
+      host.getWeatherFx()?.invalidate?.();
+      ruler?.refresh();
+      return;
+    }
     if (key === "chronicle") { refreshChronicleLayer(map, activeMapId); return; }
     // Аудит R3 (MAP-2): места, угрозы, фишки и поселения фильтруются туманом у игрока — при смене тумана
     // (и при движении отряда, который его открывает) перерисовываем и их
@@ -350,6 +356,7 @@ export function createLayersManager(host) {
       await refreshPlacesLayer(map, activeMapId);
       refreshHazardsLayer(map, activeMapId);
       refreshKingdomLayer(map, kingdomLayerOpts());
+      host.getWeatherFx()?.invalidate?.();
     };
     if (key === "fog") {
       refreshFogLayer(map, activeMapId);
@@ -372,12 +379,14 @@ export function createLayersManager(host) {
       refreshRoadsLayer(map, activeMapId);
       refreshGroundForestClearing(map, activeMapId, true);
       refreshForestCarving(map, activeMapId);
+      host.getWeatherFx()?.invalidate?.();
       return;
     }
     if (key === "customRoads" || key === "roadsOverrides") {
       refreshRoadsLayer(map, activeMapId);
       refreshGroundForestClearing(map, activeMapId, true);
       refreshForestCarving(map, activeMapId);
+      host.getWeatherFx()?.invalidate?.();
       return;
     }
     if (key === "realmsOverrides" || key === "customRealms" || key === "edgesOverrides" || key === "customEdges" || key === "borderPalette") {
@@ -389,6 +398,7 @@ export function createLayersManager(host) {
       refreshRoadsLayer(map, activeMapId);
       refreshGroundForestClearing(map, activeMapId, true);
       refreshForestCarving(map, activeMapId);
+      host.getWeatherFx()?.invalidate?.();
       return;
     }
     await refreshAllLayers();

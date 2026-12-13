@@ -889,10 +889,20 @@ function groundClearSignature(mapId = groundActiveMapId) {
   const rawEdits = peekMapSlice("forestEdits", mapId);
   let fSig = "";
   if (Array.isArray(rawEdits) && rawEdits.length) {
+    let hasClear = false;
     for (let i = 0; i < rawEdits.length; i++) {
       const e = rawEdits[i];
       if (e && e.action === "clear" && Number.isFinite(e.lng) && Number.isFinite(e.lat)) {
-        fSig += `${e.id}:${e.radiusKm}:${Number(e.lng).toFixed(3)},${Number(e.lat).toFixed(3)}|`;
+        hasClear = true;
+        break;
+      }
+    }
+    if (hasClear) {
+      for (let i = 0; i < rawEdits.length; i++) {
+        const e = rawEdits[i];
+        if (e && Number.isFinite(e.lng) && Number.isFinite(e.lat)) {
+          fSig += `${e.id}:${e.action || "plant"}:${e.radiusKm}:${Number(e.lng).toFixed(3)},${Number(e.lat).toFixed(3)}|`;
+        }
       }
     }
   }
