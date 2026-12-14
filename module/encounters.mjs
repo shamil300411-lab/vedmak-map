@@ -7,6 +7,7 @@ import { DEFAULT_MAP_ID, isGM, escHtml, vedmakDate, vedmakWeather } from "./stor
 import { probeTerrain } from "./places.mjs";
 import { findRealmAtPoint } from "./realms.mjs";
 import { queryWarStateAt } from "./war-zones.mjs";
+import { isPointFoggedForUser } from "./fog.mjs";
 
 const TABLES = {
   frontline: [
@@ -45,6 +46,11 @@ const TABLES = {
     { title: "Караван пряностей у колодца", kind: "Встреча", threat: "Низкая", desc: "Зерриканские купцы с охраной из воительниц делят прохладу оазиса. За редкие северные травы, серебро или вести с Севера они готовы обменять диковинные алхимические эликсиры." },
     { title: "Песчаная засада мантикоры", kind: "Чудовища", threat: "Опасная", desc: "С верхушки красного утёса срывается тяжёлый рев — чудовище с ядовитым хвостом охраняет перевал и уже пикирует на вьючных животных." },
     { title: "Высохшее русло и мираж", kind: "Зацепка", threat: "Средняя", desc: "Посреди солончака блестят обломки золочёного паланкина. Вокруг — ни единого следа, но под песком что-то тихо шевелится, реагируя на шаги." }
+  ],
+  fog_unknown: [
+    { title: "Пелена неизведанного", kind: "Зацепка", threat: "Средняя", desc: "Впереди лежат неразведанные земли. Местные проводники говорят о них шёпотом — без разведки трудно понять, какие опасности и чьи владения скрываются за горизонтом." },
+    { title: "Остывший привал разведчиков", kind: "Встреча", threat: "Низкая", desc: "У края пути видны следы старого кострища и обрывок истёртой карты. Кто бы ни проходил здесь раньше, он ушёл поспешно и не оставил указателей." },
+    { title: "Тревожные следы впереди", kind: "Чудовища", threat: "Средняя", desc: "Вдали мелькают неясные силуэты, а ветер приносит незнакомые запахи. Путникам стоит держать оружие наготове, пока местность не будет разведана." }
   ]
 };
 
@@ -77,7 +83,18 @@ const NILFGAARD_REALM_IDS = new Set([
 
 const EAST_REALM_IDS = new Set(["korath", "zerrikania", "haakland", "ofir"]);
 
+function isEncounterPointFoggedForUser(lng, lat, mapId = DEFAULT_MAP_ID) {
+  if (isGM()) return false;
+  const x = Number(lng), y = Number(lat);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+  return isPointFoggedForUser(x, y, mapId);
+}
+
 export function detectEncounterBiome(lng, lat, { crossesFront = false, paceKey = "ride", realmId = "", realmName = "", biomeKey = "", mapId = DEFAULT_MAP_ID } = {}) {
+  // Защита от прощупывания держав и рельефа игроками под туманом войны
+  if (isEncounterPointFoggedForUser(lng, lat, mapId)) {
+    return { key: "fog_unknown", label: "Неизведанные земли", warState: null, fogged: true };
+  }
   const warState = queryWarStateAt({ lng, lat, realmId, mapId });
   if (crossesFront) return { key: "frontline", label: warState?.zones?.[0]?.name || "Линия фронта", warState };
   if (warState?.active && (warState.zones?.length > 0 || warState.nearWarHazard)) {
@@ -127,6 +144,9 @@ const ENCOUNTER_TO_CONTINENT_BIOME = {
 /** Преобразовать биом дорожной встречи в ключ биома Континента системы vedmak. */
 export function resolveEncounterContinentBiome(enc) {
   if (!enc) return "forest";
+  if (!isGM() && (enc.fogged || isEncounterPointFoggedForUser(enc.lng, enc.lat, enc.mapId || DEFAULT_MAP_ID))) {
+    return "forest";
+  }
   if (enc.continentBiome) return enc.continentBiome;
   if (Number.isFinite(Number(enc.lng)) && Number.isFinite(Number(enc.lat))) {
     const realm = findRealmAtPoint(enc.lng, enc.lat);
@@ -274,11 +294,17 @@ export async function rollVedmakGeneratorForEncounter(enc) {
 }
 
 export function rollRoadEncounter(lng, lat, opts = {}) {
-  const biome = detectEncounterBiome(lng, lat, opts);
-  const realm = findRealmAtPoint(lng, lat) || (opts.realmId ? { id: opts.realmId, ru: opts.realmName || "" } : null);
-  const continentBiome = game.vedmak?.continent?.detectContinentBiome?.(lng, lat, realm?.id ?? "")
-    || ENCOUNTER_TO_CONTINENT_BIOME[biome.key]
-    || "forest";
+  const mapId = opts.mapId || DEFAULT_MAP_ID;
+  const biome = detectEncounterBiome(lng, lat, { ...opts, mapId });
+  const fogged = !!biome.fogged;
+  const realm = fogged
+    ? null
+    : (findRealmAtPoint(lng, lat, mapId) || (opts.realmId ? { id: opts.realmId, ru: opts.realmName || "" } : null));
+  const continentBiome = fogged
+    ? "forest"
+    : (game.vedmak?.continent?.detectContinentBiome?.(lng, lat, realm?.id ?? "")
+      || ENCOUNTER_TO_CONTINENT_BIOME[biome.key]
+      || "forest");
   const pool = TABLES[biome.key] || TABLES.north_wild;
   const pick = pool[Math.floor(Math.random() * pool.length)];
   const d = vedmakDate();
@@ -287,7 +313,7 @@ export function rollRoadEncounter(lng, lat, opts = {}) {
     ? "Глубокая ночь: нечисть смелее, а без факелов и «Кошки» легко угодить в западню."
     : (d.part === "dusk" ? "Сумерки сгущаются — самое время для засад и ночных тварей." : "");
   const weatherTwist = WEATHER_TWISTS[w.key] || "";
-  const ws = biome.warState;
+  const ws = fogged ? null : biome.warState;
   const warZoneNames = Array.isArray(ws?.zones) ? ws.zones.map(z => z.name).filter(Boolean) : [];
   const warZoneNote = ws?.active
     ? (warZoneNames.length
@@ -307,17 +333,22 @@ export function rollRoadEncounter(lng, lat, opts = {}) {
     warState: ws || null,
     twist: [warZoneNote, weatherTwist, nightTwist].filter(Boolean).join(" "),
     lng: Number(Number(lng).toFixed(4)),
-    lat: Number(Number(lat).toFixed(4))
+    lat: Number(Number(lat).toFixed(4)),
+    mapId,
+    fogged
   };
 }
 
 export async function postEncounterToChat(enc, whisperGM = true) {
   if (!enc || !globalThis.ChatMessage) return;
-  const biome = resolveEncounterContinentBiome(enc);
+  const mapId = enc.mapId || DEFAULT_MAP_ID;
+  const fogged = !isGM() && (!!enc.fogged || isEncounterPointFoggedForUser(enc.lng, enc.lat, mapId));
+  const biome = fogged ? "" : resolveEncounterContinentBiome(enc);
+  const regionLabel = fogged ? "Неизведанные земли" : (enc.regionLabel || "");
   // Без inline <svg> внутри ChatMessage — только Font Awesome (<i class="fa-solid ...">)
   const gmActionHtml = `
     <div class="vd-gm-only vm-chat-card-acts">
-      <button type="button" data-vedmak="mapBiomeAmbush" data-biome="${escHtml(biome)}" data-realm="${escHtml(enc.regionLabel || "")}" class="vm-chat-card-btn is-danger">
+      <button type="button" data-vedmak="mapBiomeAmbush" data-biome="${escHtml(biome)}" data-realm="${escHtml(regionLabel)}" class="vm-chat-card-btn is-danger">
         <i class="fa-solid fa-khanda"></i> Сцена засады
       </button>
       <button type="button" data-vedmak="mapEncounterBuilder" data-biome="${escHtml(biome)}" class="vm-chat-card-btn">
@@ -332,7 +363,7 @@ export async function postEncounterToChat(enc, whisperGM = true) {
         <span class="vm-chat-card-meta">${escHtml(enc.kind)} · ${escHtml(enc.threat)}</span>
       </div>
       <div class="vm-chat-card-body">
-        <div class="vm-chat-card-sub">${escHtml(enc.regionLabel)} · ${escHtml(enc.dateLabel)} (${escHtml(enc.weatherLabel)})</div>
+        <div class="vm-chat-card-sub">${escHtml(regionLabel)} · ${escHtml(enc.dateLabel)} (${escHtml(enc.weatherLabel)})</div>
         <p style="margin:0">${escHtml(enc.desc)}</p>
         ${enc.twist ? `<p class="vm-chat-card-twist">${escHtml(enc.twist)}</p>` : ""}
         ${gmActionHtml}
@@ -347,7 +378,8 @@ export async function postEncounterToChat(enc, whisperGM = true) {
         lng: enc.lng,
         lat: enc.lat,
         label: enc.title,
-        biome
+        biome,
+        mapId
       }
     }
   };

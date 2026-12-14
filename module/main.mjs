@@ -107,6 +107,13 @@ const bootHost = {
     if (!spec?.id || !spec?.tilesUrl) throw new Error("registerMapPreset: required id and tilesUrl");
     pendingPresets.push(spec);
     return spec;
+  },
+  hasPreset(id) {
+    const key = String(id || "");
+    if (!key) return false;
+    if (key === DEFAULT_MAP_ID) return true;
+    if (runtime) return !!runtime.hasPreset?.(key);
+    return pendingPresets.some(p => p?.id === key);
   }
 };
 
@@ -169,17 +176,28 @@ Hooks.once("ready", () => {
   game.vedmakMap = buildPublicApi(bootHost);
   loadLightweightLookupMeta().catch(() => {});
 
-  // Автопродвижение патрулей и караванов при смене дней в календаре (только активный ведущий)
+  // Автопродвижение патрулей и караванов при смене дней в календаре (только активный ведущий; защита от повтора при смене activeGM)
   let lastPatrolDay = Math.floor((game.time?.worldTime ?? 0) / 86400);
   Hooks.on("updateWorldTime", (worldTime) => {
-    if (game.users?.activeGM?.id !== game.user?.id) return;
     const curDay = Math.floor((Number(worldTime) || 0) / 86400);
-    const deltaDays = curDay - lastPatrolDay;
+    const prevLocalDay = lastPatrolDay;
     lastPatrolDay = curDay;
-    if (deltaDays <= 0 || deltaDays > 365) return;
+    if (game.users?.activeGM?.id !== game.user?.id) return;
     const mapId = bootHost.getMapId();
+    const rawClock = game.settings.get(MOD_ID, "patrolClock");
+    const clock = (rawClock && typeof rawClock === "object" && !Array.isArray(rawClock)) ? rawClock : {};
+    const storedDay = Number(clock[mapId]);
+    const hasStored = Number.isFinite(storedDay);
+    if (hasStored && curDay < storedDay) {
+      game.settings.set(MOD_ID, "patrolClock", { ...clock, [mapId]: curDay }).catch(() => {});
+      return;
+    }
+    const baseDay = hasStored ? Math.max(storedDay, prevLocalDay) : prevLocalDay;
+    const deltaDays = curDay - baseDay;
+    if (deltaDays <= 0 || deltaDays > 365) return;
     const toks = peekMapSlice("tokens", mapId) || [];
     if (toks.some(t => t.patrol?.enabled && Array.isArray(t.patrol.points) && t.patrol.points.length >= 2)) {
+      game.settings.set(MOD_ID, "patrolClock", { ...clock, [mapId]: curDay }).catch(() => {});
       advancePatrolTokens(deltaDays, mapId).catch(err => console.warn(`${MOD_ID} | patrol tick:`, err));
     }
   });

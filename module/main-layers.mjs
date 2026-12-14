@@ -52,6 +52,7 @@ export function createLayersManager(host) {
 
   async function mountMapLayers(map, preset, ctx, dataReady, updateTravelScaleBar) {
     await dataReady;
+    if (ctx?.signal?.aborted || host.getMap() !== map || !map?.style) return;
     const activeMapId = host.getMapId();
     const { stageEl, calPillEl, loadingPillEl } = host.getDom();
 
@@ -117,12 +118,15 @@ export function createLayersManager(host) {
     bindTokenMarqueeSelection(stageEl, map, ctx);
 
     // Фаза 1: обзорные значки + только видимые на z=5.0 пины (например, 1 файл sea_monster_kraken.webp = 20 КБ вместо 4.54 МБ атласов!)
+    const signal = ctx?.signal;
     registerInstantPlaceSprites(map);
-    await preloadVisibleOverviewPins(map, activeMapId);
+    await preloadVisibleOverviewPins(map, activeMapId, signal);
+    if (signal?.aborted || host.getMap() !== map || !map.style) return;
     host.setLastAppliedPrefs({ ...getViewPrefs() });
     host.syncToolbarState();
     host.syncSceneButtons();
     await refreshPlacesLayer(map, activeMapId);
+    if (signal?.aborted || host.getMap() !== map || !map.style) return;
     refreshKingdomLayer(map, kingdomLayerOpts());
     host.getRuler()?.refresh();
     loadingPillEl?.classList.remove("show");
@@ -132,15 +136,14 @@ export function createLayersManager(host) {
     let baseStampsPromise = null;
     let hdTriggered = false;
     let baseIdleTimer = 0;
-    const signal = ctx?.signal;
     signal?.addEventListener("abort", () => {
       if (baseIdleTimer) { clearTimeout(baseIdleTimer); baseIdleTimer = 0; }
     }, { once: true });
 
     const triggerBaseStamps = () => {
       if (baseIdleTimer) { clearTimeout(baseIdleTimer); baseIdleTimer = 0; }
-      if (!baseStampsPromise) {
-        baseStampsPromise = registerAllStamps(map, activeMapId, { deferHd: true }).catch(() => {});
+      if (!baseStampsPromise && !signal?.aborted && map.style) {
+        baseStampsPromise = registerAllStamps(map, activeMapId, { deferHd: true, signal }).catch(() => {});
       }
       return baseStampsPromise;
     };
@@ -148,7 +151,7 @@ export function createLayersManager(host) {
       if (hdTriggered) return;
       hdTriggered = true;
       triggerBaseStamps();
-      if (!signal?.aborted) upgradeStampsToHd(map).catch(() => {});
+      if (!signal?.aborted && map.style) upgradeStampsToHd(map, signal).catch(() => {});
     };
     const onZoomStamps = () => {
       const zNow = map.getZoom();
@@ -176,7 +179,8 @@ export function createLayersManager(host) {
   }
 
   /** Подгружает только видимые на обзорном зуме pin-спрайты (`useLod === 0`), не качая весь 2.65 МБ атлас на z=5.0. */
-  async function preloadVisibleOverviewPins(map, mapId) {
+  async function preloadVisibleOverviewPins(map, mapId, signal = null) {
+    if (!map || !map.style || signal?.aborted) return;
     const z = map.getZoom?.() ?? 5;
     const cat = getStampsCatalog();
     if (!cat?.length) return;
@@ -189,21 +193,26 @@ export function createLayersManager(host) {
       const isNaval = !!p.naval || NAVAL_STAMPS.has(stamp);
       if (!isMed && !isNaval) continue;
       const tier = Number(p.tier) || 3;
-      const minz = p.minZoom !== null && p.minZoom !== undefined && p.minZoom !== ""
-        ? Number(p.minZoom)
+      const rawMinz = p.minZoom;
+      const parsedMinz = (rawMinz !== null && rawMinz !== undefined && rawMinz !== "") ? Number(rawMinz) : NaN;
+      const minz = (Number.isFinite(parsedMinz) && parsedMinz > 0)
+        ? parsedMinz
         : ((p.personal || p.partyPin) ? 4.0 : tier === 1 ? 3.5 : tier === 2 ? 4.8 : tier === 3 ? 5.9 : 6.7);
       if (minz <= z + 0.35 && !map.hasImage(`st_${stamp}`)) needed.add(stamp);
     }
     if (!needed.size) return;
     await Promise.all([...needed].map(async id => {
+      if (signal?.aborted || !map.style) return;
       const item = catById.get(id);
       if (!item?.file) return;
       try {
         const bmp = await fetchCachedBitmap(`${MOD_PATH}/assets/stamps/${item.file}?v=8`, { priority: "high" });
         if (!bmp) return;
-        if (map.style && !map.hasImage(`st_${id}`)) {
-          map.addImage(`st_${id}`, bmp, { pixelRatio: (item.size || 288) >= 240 ? 4 : 2 });
-        } else {
+        try {
+          if (!signal?.aborted && map.style && !map.hasImage(`st_${id}`)) {
+            map.addImage(`st_${id}`, bmp, { pixelRatio: (item.size || 288) >= 240 ? 4 : 2 });
+          }
+        } finally {
           bmp.close?.();
         }
       } catch { /* fallback to atlas later */ }

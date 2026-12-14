@@ -1183,8 +1183,8 @@ export function createRulerController(map, cardEl, ctx) {
         ? points[Math.floor(points.length / 2)]
         : (partyPos ? [partyPos.lng, partyPos.lat] : [map.getCenter().lng, map.getCenter().lat]);
       const crossesFront = warns.some(w => /фронт/i.test(w));
-      const enc = rollRoadEncounter(midPt[0], midPt[1], { crossesFront, paceKey });
-      ctx.openEncounter?.(enc, { crossesFront, paceKey });
+      const enc = rollRoadEncounter(midPt[0], midPt[1], { crossesFront, paceKey, mapId });
+      ctx.openEncounter?.(enc, { crossesFront, paceKey, mapId });
     });
 
     cardEl.querySelector("[data-r-target-party]")?.addEventListener("click", () => {
@@ -1327,13 +1327,34 @@ export function createRulerController(map, cardEl, ctx) {
 
         // Классифицируем тайные/затуманенные угрозы ДО раскрытия тумана вдоль маршрута, чтобы не спойлерить игрокам
         const detailedWarns = analyzeRouteWarningsDetailed(points, mapId);
-        const threatStopIsSecret = !!(
+        const stopPointFogged = Array.isArray(threatStop?.point)
+          && Number.isFinite(Number(threatStop.point[0]))
+          && Number.isFinite(Number(threatStop.point[1]))
+          && isPointFoggedForPlayers(Number(threatStop.point[0]), Number(threatStop.point[1]), mapId);
+        const isSecretHazardStop = !!(
           threatStop?.kind === "hazard"
           && threatStop.hazard
-          && (threatStop.hazard.gmOnly || isPointFoggedForPlayers(Number(threatStop.hazard.lng), Number(threatStop.hazard.lat), mapId))
+          && (
+            threatStop.hazard.gmOnly
+            || (Number.isFinite(Number(threatStop.hazard.lng)) && Number.isFinite(Number(threatStop.hazard.lat))
+              && isPointFoggedForPlayers(Number(threatStop.hazard.lng), Number(threatStop.hazard.lat), mapId))
+            || stopPointFogged
+          )
         );
+        const isSecretWarZoneStop = !!(
+          threatStop?.kind === "warZone"
+          && threatStop.warZone
+          && (
+            threatStop.warZone.gmOnly
+            || (Number.isFinite(Number(threatStop.warZone.lng)) && Number.isFinite(Number(threatStop.warZone.lat))
+              && isPointFoggedForPlayers(Number(threatStop.warZone.lng), Number(threatStop.warZone.lat), mapId))
+            || stopPointFogged
+          )
+        );
+        const threatStopIsSecret = isSecretHazardStop || isSecretWarZoneStop;
+        const destFoggedForPlayers = isPointFoggedForPlayers(dest[0], dest[1], mapId);
         const publicDestTitle = (threatStop && threatStopIsSecret)
-          ? (destRealm?.ru ? `Остановка в пути (${destRealm.ru})` : "Остановка в пути")
+          ? (destRealm?.ru && (!isUnitMarch || !destFoggedForPlayers) ? `Остановка в пути (${destRealm.ru})` : "Остановка в пути")
           : destTitle;
 
         // 1. Плавный переезд фишки отряда / войска по маршруту!
@@ -1399,14 +1420,18 @@ export function createRulerController(map, cardEl, ctx) {
         const hasCamp = !isUnitMarch && Boolean(game.vedmak?.camp?.open || game.vedmak?.partyCamp);
         const rationDays = Math.max(1, Math.ceil(marchedDays));
         const hasRations = !isUnitMarch && Boolean(game.vedmak?.continent?.consumeTravelRations || game.vedmak?.camp?.consumeTravelRations);
-        const followChatBtns = (hasCamp || hasRations) ? `
+        const hasArrivalCard = !isUnitMarch && !threatStop && Boolean(publicDestTitle && game.vedmak);
+        const followChatBtns = (hasCamp || hasRations || hasArrivalCard) ? `
           <div class="vd-gm-only vm-chat-card-acts">
             ${hasCamp ? `<button type="button" data-vm-chat-camp class="vm-chat-card-btn"><i class="fa-solid fa-campground"></i> Привал отряда</button>` : ""}
             ${hasRations ? `<button type="button" data-vm-chat-rations="${advDays}" class="vm-chat-card-btn"><i class="fa-solid fa-bread-slice"></i> Списать пайки (${rationDays} дн.)</button>` : ""}
+            ${hasArrivalCard ? `<button type="button" data-vedmak="mapArrivalTitleCard" data-title="${escHtml(publicDestTitle)}" data-realm="${escHtml(destRealm?.ru || "")}" class="vm-chat-card-btn"><i class="fa-solid fa-film"></i> Заставка прибытия</button>` : ""}
           </div>
         ` : "";
         const cardHeadTitle = isUnitMarch
-          ? (threatStop ? `Марш прерван: ${escHtml(unitTarget.name)}` : `Марш войска завершён: ${escHtml(unitTarget.name)}`)
+          ? (threatStop
+            ? (threatStopIsSecret ? `Марш приостановлен: ${escHtml(unitTarget.name)}` : `Марш прерван: ${escHtml(unitTarget.name)}`)
+            : `Марш войска завершён: ${escHtml(unitTarget.name)}`)
           : (threatStop ? (threatStopIsSecret ? "Поход приостановлен" : "Поход прерван опасностью") : "Поход отряда завершён");
         await ChatMessage.create({
           speaker: { alias: "Карта Континента" },
@@ -1482,6 +1507,15 @@ export function createRulerController(map, cardEl, ctx) {
           }
         } else {
           if (!isUnitMarch && getPlannedRoute(mapId)) await clearPlannedRoute(mapId);
+          if (!isUnitMarch) {
+            Hooks.callAll("vedmakMapPartyArrived", {
+              place: destPlace,
+              realm: destRealm,
+              title: publicDestTitle,
+              km: Math.round(marchedKm),
+              days: marchedDays
+            });
+          }
           ctx.showToast?.(
             isUnitMarch ? `«${unitTarget.name}» прибыл: ${destTitle} (${Math.round(marchedKm)} км)` : `Отряд прибыл: ${destTitle} (${Math.round(marchedKm)} км)`,
             isUnitMarch ? "fa-shield-halved" : "fa-person-hiking"

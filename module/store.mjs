@@ -26,7 +26,7 @@ export {
 
 export {
   getStoreRevision, onStoreChange, emitStoreChange, registerSettings,
-  getViewPrefs, setViewPrefs, peekMapSlice, getMapSlice, setMapSlice,
+  getViewPrefs, setViewPrefs, peekMapSlice, getMapSlice, setMapSlice, runSerializedSlice,
   onHistoryChange, beginHistoryBatch, endHistoryBatch, getHistoryState,
   undoLastMapChange, redoLastMapChange
 } from "./store-core.mjs";
@@ -101,7 +101,9 @@ export async function upsertCustomPlace(place, mapId = DEFAULT_MAP_ID) {
     lng: Number(place.lng),
     lat: Number(place.lat),
     scale: Number(place.scale) || 1,
-    minZoom: place.minZoom !== undefined && place.minZoom !== "" ? Number(place.minZoom) : null,
+    minZoom: (place.minZoom !== null && place.minZoom !== undefined && place.minZoom !== "" && Number.isFinite(Number(place.minZoom)) && Number(place.minZoom) > 0)
+      ? Number(place.minZoom)
+      : null,
     desc: String(place.desc ?? ""),
     gmNotes: String(place.gmNotes ?? ""),
     gmOnly: !!place.gmOnly,
@@ -422,8 +424,8 @@ export async function upsertWarZone(zone, mapId = DEFAULT_MAP_ID) {
     controller: VALID_WAR_CONTROLLERS.has(zone.controller) ? zone.controller : "contested",
     intensity: Math.max(1, Math.min(3, Math.round(Number(zone.intensity) || 2))),
     shape: isPoly ? "polygon" : "circle",
-    lng: Number((Number(zone.lng) || 0).toFixed(4)),
-    lat: Number((Number(zone.lat) || 0).toFixed(4)),
+    lng: Number((Number.isFinite(Number(zone.lng)) ? Number(zone.lng) : 0).toFixed(4)),
+    lat: Number((Number.isFinite(Number(zone.lat)) ? Number(zone.lat) : 0).toFixed(4)),
     radiusKm: Math.max(10, Math.min(900, Number(zone.radiusKm) || 90)),
     ...(isPoly ? { coords: zone.coords } : {}),
     realmId: String(zone.realmId ?? "").trim(),

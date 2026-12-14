@@ -93,6 +93,13 @@ export function registerSettings() {
     default: true,
     onChange: () => emitStoreChange("allowPlayerSketches")
   });
+
+  game.settings.register(MOD_ID, "patrolClock", {
+    scope: "world",
+    config: false,
+    type: Object,
+    default: {}
+  });
 }
 
 /* ------------------------------ Пользовательские настройки вида и срезы ------------------------------ */
@@ -166,18 +173,51 @@ export function getMapSlice(key, mapId = DEFAULT_MAP_ID) {
   return foundry.utils.deepClone(val);
 }
 
-export async function setMapSlice(key, value, mapId = DEFAULT_MAP_ID, opts = {}) {
+const sliceWriteQueues = new Map();
+const activeSliceLocks = new Map();
+
+/**
+ * Выполнить операцию чтения-изменения-записи среза строго по очереди на ключ среза (общая очередь для локальных правок ГМ и входящих сокетов).
+ * Внутри `fn(lockToken)` передавайте `{ _lockToken: lockToken }` в `setMapSlice`, чтобы не ставить вложенную запись повторно в очередь.
+ */
+export function runSerializedSlice(key, fn) {
+  const prev = sliceWriteQueues.get(key) ?? Promise.resolve();
+  const run = prev.then(async () => {
+    const token = Symbol(String(key));
+    activeSliceLocks.set(key, token);
+    try {
+      return await fn(token);
+    } finally {
+      if (activeSliceLocks.get(key) === token) activeSliceLocks.delete(key);
+    }
+  });
+  const tail = run.catch(() => {});
+  sliceWriteQueues.set(key, tail);
+  tail.then(() => { if (sliceWriteQueues.get(key) === tail) sliceWriteQueues.delete(key); });
+  return run;
+}
+
+async function writeMapSliceDirect(key, value, mapId = DEFAULT_MAP_ID, opts = {}) {
   assertGM(`запись ${key}`);
-  const before = (!isApplyingHistory && opts.recordHistory !== false) ? getMapSlice(key, mapId) : null;
+  const shouldRecord = applyingHistoryDepth === 0 && opts.recordHistory !== false;
+  const before = shouldRecord ? getMapSlice(key, mapId) : null;
   const all = foundry.utils.deepClone(game.settings.get(MOD_ID, key) ?? {});
   const nextClone = foundry.utils.deepClone(value);
   all[mapId] = nextClone;
   await game.settings.set(MOD_ID, key, all);
-  if (!isApplyingHistory && opts.recordHistory !== false) {
+  if (shouldRecord) {
     recordSliceHistory(key, mapId, before, foundry.utils.deepClone(nextClone), opts.label);
   }
   backupSchedulerFn?.(mapId);
   return value;
+}
+
+export async function setMapSlice(key, value, mapId = DEFAULT_MAP_ID, opts = {}) {
+  assertGM(`запись ${key}`);
+  if (opts?._lockToken && activeSliceLocks.get(key) === opts._lockToken) {
+    return writeMapSliceDirect(key, value, mapId, opts);
+  }
+  return runSerializedSlice(key, () => writeMapSliceDirect(key, value, mapId, opts));
 }
 
 /* ------------------------------ История отката (Ctrl+Z / Ctrl+Y) ------------------------------ */
@@ -185,8 +225,15 @@ export async function setMapSlice(key, value, mapId = DEFAULT_MAP_ID, opts = {})
 const undoStack = [];
 const redoStack = [];
 const historyListeners = new Set();
-let isApplyingHistory = false;
+let applyingHistoryDepth = 0;
+let historyQueue = Promise.resolve();
 let activeHistoryBatch = null;
+
+function runSerializedHistory(fn) {
+  const next = historyQueue.then(fn, fn);
+  historyQueue = next.catch(() => {});
+  return next;
+}
 
 function notifyHistoryChange() {
   for (const fn of historyListeners) {
@@ -223,7 +270,7 @@ function recordSliceHistory(key, mapId, before, after, customLabel = null) {
 }
 
 export function recordPersonalPinsHistory(mapId, before, after) {
-  if (isApplyingHistory) return;
+  if (applyingHistoryDepth > 0) return;
   undoStack.push({ kind: "personalPins", mapId, label: SLICE_UNDO_LABELS.personalPins, before, after, ts: Date.now() });
   if (undoStack.length > HISTORY_MAX) undoStack.shift();
   redoStack.length = 0;
@@ -265,7 +312,7 @@ export function getHistoryState(mapId = DEFAULT_MAP_ID) {
 
 async function applyHistoryEntry(entry, direction) {
   const useBefore = direction === "undo";
-  isApplyingHistory = true;
+  applyingHistoryDepth++;
   try {
     if (entry.kind === "personalPins") {
       const all = foundry.utils.deepClone(game.user.getFlag(MOD_ID, "personalPins") ?? {});
@@ -285,42 +332,58 @@ async function applyHistoryEntry(entry, direction) {
       }
     }
   } finally {
-    isApplyingHistory = false;
+    applyingHistoryDepth = Math.max(0, applyingHistoryDepth - 1);
   }
 }
 
-export async function undoLastMapChange(mapId = DEFAULT_MAP_ID) {
-  let idx = -1;
-  for (let i = undoStack.length - 1; i >= 0; i--) {
-    if (undoStack[i].mapId === mapId) { idx = i; break; }
-  }
-  if (idx < 0) return { ok: false, label: "" };
-  const [entry] = undoStack.splice(idx, 1);
-  if (entry.kind !== "personalPins" && !isGM()) {
-    undoStack.splice(idx, 0, entry);
-    return { ok: false, label: "" };
-  }
-  await applyHistoryEntry(entry, "undo");
-  redoStack.push(entry);
-  if (redoStack.length > HISTORY_MAX) redoStack.shift();
-  notifyHistoryChange();
-  return { ok: true, label: entry.label };
+export function undoLastMapChange(mapId = DEFAULT_MAP_ID) {
+  return runSerializedHistory(async () => {
+    let idx = -1;
+    for (let i = undoStack.length - 1; i >= 0; i--) {
+      if (undoStack[i].mapId === mapId) { idx = i; break; }
+    }
+    if (idx < 0) return { ok: false, label: "" };
+    const entry = undoStack[idx];
+    if (entry.kind !== "personalPins" && !isGM()) {
+      return { ok: false, label: "" };
+    }
+    undoStack.splice(idx, 1);
+    try {
+      await applyHistoryEntry(entry, "undo");
+    } catch (err) {
+      undoStack.splice(Math.min(idx, undoStack.length), 0, entry);
+      notifyHistoryChange();
+      throw err;
+    }
+    redoStack.push(entry);
+    if (redoStack.length > HISTORY_MAX) redoStack.shift();
+    notifyHistoryChange();
+    return { ok: true, label: entry.label };
+  });
 }
 
-export async function redoLastMapChange(mapId = DEFAULT_MAP_ID) {
-  let idx = -1;
-  for (let i = redoStack.length - 1; i >= 0; i--) {
-    if (redoStack[i].mapId === mapId) { idx = i; break; }
-  }
-  if (idx < 0) return { ok: false, label: "" };
-  const [entry] = redoStack.splice(idx, 1);
-  if (entry.kind !== "personalPins" && !isGM()) {
-    redoStack.splice(idx, 0, entry);
-    return { ok: false, label: "" };
-  }
-  await applyHistoryEntry(entry, "redo");
-  undoStack.push(entry);
-  if (undoStack.length > HISTORY_MAX) undoStack.shift();
-  notifyHistoryChange();
-  return { ok: true, label: entry.label };
+export function redoLastMapChange(mapId = DEFAULT_MAP_ID) {
+  return runSerializedHistory(async () => {
+    let idx = -1;
+    for (let i = redoStack.length - 1; i >= 0; i--) {
+      if (redoStack[i].mapId === mapId) { idx = i; break; }
+    }
+    if (idx < 0) return { ok: false, label: "" };
+    const entry = redoStack[idx];
+    if (entry.kind !== "personalPins" && !isGM()) {
+      return { ok: false, label: "" };
+    }
+    redoStack.splice(idx, 1);
+    try {
+      await applyHistoryEntry(entry, "redo");
+    } catch (err) {
+      redoStack.splice(Math.min(idx, redoStack.length), 0, entry);
+      notifyHistoryChange();
+      throw err;
+    }
+    undoStack.push(entry);
+    if (undoStack.length > HISTORY_MAX) undoStack.shift();
+    notifyHistoryChange();
+    return { ok: true, label: entry.label };
+  });
 }

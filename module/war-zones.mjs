@@ -614,8 +614,8 @@ export function queryWarStateAt({
   }
 
   // 5. Правки политической карты кампании (realmsOverrides) и канонический фронт 1272
+  // Важно: военное положение мира не зависит от клиентских визуальных настроек viewPrefs (bordersMode / showFrontline).
   if (rKey) {
-    const prefs = getViewPrefs();
     const overrides = peekMapSlice("realmsOverrides", mapId) || {};
     const ov = overrides[rKey] ?? overrides[realmId] ?? null;
     if (ov && !ov.deleted && (allowHidden || !ov.gmOnly)) {
@@ -667,7 +667,7 @@ export function queryWarStateAt({
       }
     }
 
-    if (rKey === "frontline" || (prefs.bordersMode !== "off" && prefs.showFrontline !== false && CANON_FRONTLINE_REALMS.has(rKey))) {
+    if (rKey === "frontline" || (mapId === DEFAULT_MAP_ID && !ov?.deleted && CANON_FRONTLINE_REALMS.has(rKey))) {
       return {
         active: true,
         status: "frontline",

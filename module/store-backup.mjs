@@ -8,7 +8,136 @@ import {
   getMapSlice, setMapSlice, isValidSliceShape, beginHistoryBatch, endHistoryBatch, emitStoreChange, setBackupScheduler
 } from "./store-core.mjs";
 
+const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
+const OVERRIDE_MAP_KEYS = new Set([
+  "placesOverrides", "realmsOverrides", "edgesOverrides", "roadsOverrides", "riversOverrides"
+]);
+const ENTITY_ARRAY_KEYS = new Set([
+  "customPlaces", "partyPins", "customRealms", "customEdges", "customRoads", "customRivers",
+  "forestEdits", "hazards", "warZones", "chronicle", "tokens", "travelTrail", "sketches"
+]);
+
+function isPlainObject(v) {
+  return !!v && typeof v === "object" && !Array.isArray(v);
+}
+
+function hasForbiddenOwnKey(obj) {
+  for (const k of Object.keys(obj)) {
+    if (FORBIDDEN_KEYS.has(k)) return true;
+  }
+  return false;
+}
+
+/** Строгая проверка схемы резервной копии / импорта кампании. Возвращает `{ ok, keys, error }`. */
+function validateCampaignPayload(obj) {
+  if (!isPlainObject(obj) || !isPlainObject(obj.data)) {
+    return { ok: false, keys: [], error: "Неверный формат файла экспорта vedmak-map." };
+  }
+  if (obj.schema !== undefined && (typeof obj.schema !== "string" || !obj.schema.startsWith("vedmak-map/"))) {
+    return { ok: false, keys: [], error: "Неподдерживаемая схема файла экспорта vedmak-map." };
+  }
+  if (hasForbiddenOwnKey(obj.data)) {
+    return { ok: false, keys: [], error: "Файл экспорта содержит недопустимые ключи." };
+  }
+
+  const validKeys = [];
+  for (const key of WORLD_KEYS) {
+    if (!Object.prototype.hasOwnProperty.call(obj.data, key) || obj.data[key] === undefined) continue;
+    const val = obj.data[key];
+    if (!isValidSliceShape(key, val)) {
+      return { ok: false, keys: [], error: `Повреждённая структура среза «${key}» в файле экспорта.` };
+    }
+    if (ENTITY_ARRAY_KEYS.has(key)) {
+      if (!Array.isArray(val) || !val.every(item => isPlainObject(item) && !hasForbiddenOwnKey(item))) {
+        return { ok: false, keys: [], error: `Повреждённые элементы списка «${key}» в файле экспорта.` };
+      }
+    } else if (OVERRIDE_MAP_KEYS.has(key)) {
+      if (!isPlainObject(val) || hasForbiddenOwnKey(val)) {
+        return { ok: false, keys: [], error: `Повреждённый словарь «${key}» в файле экспорта.` };
+      }
+      for (const entry of Object.values(val)) {
+        if (!isPlainObject(entry) || hasForbiddenOwnKey(entry)) {
+          return { ok: false, keys: [], error: `Повреждённая запись в словаре «${key}» файла экспорта.` };
+        }
+      }
+    } else if (key === "borderPalette") {
+      if (!isPlainObject(val) || hasForbiddenOwnKey(val)) {
+        return { ok: false, keys: [], error: "Повреждённая палитра границ в файле экспорта." };
+      }
+    } else if (key === "fog") {
+      if (!isPlainObject(val) || hasForbiddenOwnKey(val)) {
+        return { ok: false, keys: [], error: "Повреждённые данные тумана войны в файле экспорта." };
+      }
+      if (val.circles !== undefined && (!Array.isArray(val.circles) || !val.circles.every(isPlainObject))) {
+        return { ok: false, keys: [], error: "Повреждённый список областей тумана войны в файле экспорта." };
+      }
+    } else if (key === "plannedRoute" && val !== null) {
+      if (!isPlainObject(val) || hasForbiddenOwnKey(val)) {
+        return { ok: false, keys: [], error: "Повреждённые данные плана пути в файле экспорта." };
+      }
+      if (val.coords !== undefined && !Array.isArray(val.coords)) {
+        return { ok: false, keys: [], error: "Повреждённые координаты плана пути в файле экспорта." };
+      }
+      if (val.proposals !== undefined && (!Array.isArray(val.proposals) || !val.proposals.every(isPlainObject))) {
+        return { ok: false, keys: [], error: "Повреждённые предложения маршрутов в файле экспорта." };
+      }
+    }
+    validKeys.push(key);
+  }
+
+  if (!validKeys.length) {
+    return { ok: false, keys: [], error: "Файл экспорта не содержит корректных данных карты vedmak-map." };
+  }
+  return { ok: true, keys: validKeys, error: "" };
+}
+
+/** Очистить снимок от секретов ведущего (gmOnly и gmNotes) перед записью в публично доступный файл мира. */
+function stripGmSecretsFromSnapshot(snap) {
+  const srcData = snap?.data || {};
+  const cleanData = {};
+  for (const key of WORLD_KEYS) {
+    const val = srcData[key];
+    if (val === undefined) continue;
+    if (Array.isArray(val)) {
+      const arr = [];
+      for (const item of val) {
+        if (!isPlainObject(item) || item.gmOnly) continue;
+        const copy = foundry.utils.deepClone(item);
+        delete copy.gmNotes;
+        if (key === "tokens" && copy.isGroup && Array.isArray(copy.members)) {
+          copy.members = copy.members
+            .filter(m => isPlainObject(m) && !m.gmOnly)
+            .map(m => {
+              const mc = { ...m };
+              delete mc.gmNotes;
+              return mc;
+            });
+        }
+        arr.push(copy);
+      }
+      cleanData[key] = arr;
+    } else if (OVERRIDE_MAP_KEYS.has(key) && isPlainObject(val)) {
+      const out = {};
+      for (const [id, ov] of Object.entries(val)) {
+        if (!isPlainObject(ov) || ov.gmOnly) continue;
+        const copy = foundry.utils.deepClone(ov);
+        delete copy.gmNotes;
+        out[id] = copy;
+      }
+      cleanData[key] = out;
+    } else {
+      cleanData[key] = foundry.utils.deepClone(val);
+    }
+  }
+  return {
+    ...snap,
+    secretsStripped: true,
+    data: cleanData
+  };
+}
+
 export function exportCampaignState(mapId = DEFAULT_MAP_ID) {
+  assertGM("экспорт состояния карты");
   const data = {};
   for (const key of WORLD_KEYS) data[key] = getMapSlice(key, mapId);
   return {
@@ -61,7 +190,8 @@ function hashBackupData(data) {
     h2 ^= ch;
     h2 = Math.imul(h2, 2246822519) >>> 0;
   }
-  return `${str.length}:${h1.toString(36)}:${h2.toString(36)}`;
+  // Префикс v2 гарантирует перезапись старых несанитизированных файлов мира при следующем входе ведущего
+  return `v2:${str.length}:${h1.toString(36)}:${h2.toString(36)}`;
 }
 
 function worldBackupPath(mapId = DEFAULT_MAP_ID) {
@@ -71,33 +201,46 @@ function worldBackupPath(mapId = DEFAULT_MAP_ID) {
   return { dir: `worlds/${wid}`, file: fname, url: `worlds/${wid}/${fname}` };
 }
 
-let backupTimer = 0;
-let suppressBackup = false;
+const backupTimers = new Map();
+let suppressBackupDepth = 0;
 
-/** Сохранить страхующую автокопию правок кампании в localStorage и в папку мира `worlds/<worldId>/vedmak-map-backup.json`. */
+function clearPendingBackupTimer(mapId = DEFAULT_MAP_ID) {
+  const prev = backupTimers.get(mapId);
+  if (prev) {
+    clearTimeout(prev);
+    backupTimers.delete(mapId);
+  }
+}
+
+/** Сохранить страхующую автокопию правок кампании в localStorage ведущего (полная) и в папку мира (без секретов gmOnly/gmNotes). */
 export function scheduleCampaignBackup(mapId = DEFAULT_MAP_ID) {
-  if (suppressBackup || !isGM()) return;
-  clearTimeout(backupTimer);
-  backupTimer = setTimeout(() => {
-    backupTimer = 0;
+  if (suppressBackupDepth > 0 || !isGM()) return;
+  clearPendingBackupTimer(mapId);
+  const tid = setTimeout(() => {
+    if (backupTimers.get(mapId) === tid) backupTimers.delete(mapId);
     writeCampaignBackupNow(mapId).catch(() => {});
   }, 1200);
+  backupTimers.set(mapId, tid);
 }
 
 export async function writeCampaignBackupNow(mapId = DEFAULT_MAP_ID, opts = {}) {
   if (!isGM()) return false;
+  clearPendingBackupTimer(mapId);
   const snap = opts?.preSnap || exportCampaignState(mapId);
   const dataHash = opts?.preHash || hashBackupData(snap.data);
-  const json = JSON.stringify(snap);
+  const fullJson = JSON.stringify(snap);
   try {
-    localStorage.setItem(localBackupKey(mapId), json);
+    localStorage.setItem(localBackupKey(mapId), fullJson);
   } catch { /* quota */ }
 
+  // Файлы в worlds/<worldId>/ доступны игрокам по прямому HTTP-URL Foundry — пишем туда копию БЕЗ gmOnly и gmNotes
+  const publicSnap = stripGmSecretsFromSnapshot(snap);
+  const publicJson = JSON.stringify(publicSnap);
   const wp = worldBackupPath(mapId);
   const FP = foundry?.applications?.apps?.FilePicker?.implementation ?? globalThis.FilePicker;
   if (wp && FP?.upload) {
     try {
-      const file = new File([json], wp.file, { type: "application/json" });
+      const file = new File([publicJson], wp.file, { type: "application/json" });
       await FP.upload("data", wp.dir, file, {}, { notify: false });
       try {
         localStorage.setItem(localBackupHashKey(mapId), dataHash);
@@ -107,8 +250,9 @@ export async function writeCampaignBackupNow(mapId = DEFAULT_MAP_ID, opts = {}) 
   return true;
 }
 
-/** Прочитать последнюю автокопию (из файла мира или localStorage). */
+/** Прочитать последнюю автокопию (из localStorage ведущего или файла мира). */
 export async function readAutoBackup(mapId = DEFAULT_MAP_ID) {
+  if (!isGM()) return null;
   let fileSnap = null;
   const wp = worldBackupPath(mapId);
   if (wp) {
@@ -117,7 +261,7 @@ export async function readAutoBackup(mapId = DEFAULT_MAP_ID) {
       const r = await fetch(`${route}?t=${Date.now()}`, { cache: "no-store" });
       if (r.ok) {
         const obj = await r.json();
-        if (obj?.data && hasMeaningfulCampaignData(obj.data)) fileSnap = obj;
+        if (validateCampaignPayload(obj).ok && hasMeaningfulCampaignData(obj.data)) fileSnap = obj;
       }
     } catch { /* файла ещё нет */ }
   }
@@ -126,14 +270,17 @@ export async function readAutoBackup(mapId = DEFAULT_MAP_ID) {
     const raw = localStorage.getItem(localBackupKey(mapId));
     if (raw) {
       const obj = JSON.parse(raw);
-      if (obj?.data && hasMeaningfulCampaignData(obj.data)) lsSnap = obj;
+      if (validateCampaignPayload(obj).ok && hasMeaningfulCampaignData(obj.data)) lsSnap = obj;
     }
   } catch { /* ignore */ }
 
   if (fileSnap && lsSnap) {
-    return (Date.parse(fileSnap.exportedAt || 0) >= Date.parse(lsSnap.exportedAt || 0)) ? fileSnap : lsSnap;
+    const lsTs = Date.parse(lsSnap.exportedAt || 0) || 0;
+    const fileTs = Date.parse(fileSnap.exportedAt || 0) || 0;
+    // При равенстве времени предпочитаем локальную копию ведущего (она содержит и gmOnly/gmNotes)
+    return (lsTs >= fileTs) ? lsSnap : fileSnap;
   }
-  return fileSnap || lsSnap || null;
+  return lsSnap || fileSnap || null;
 }
 
 /**
@@ -156,11 +303,11 @@ export async function ensureCampaignBackupSynced(mapId = DEFAULT_MAP_ID) {
   }
   const backup = await readAutoBackup(mapId);
   if (!backup?.data) return false;
-  suppressBackup = true;
+  suppressBackupDepth++;
   try {
     await importCampaignState(backup, mapId);
   } finally {
-    suppressBackup = false;
+    suppressBackupDepth = Math.max(0, suppressBackupDepth - 1);
   }
   ui.notifications?.info?.("vedmak-map: ваши правки карты автоматически восстановлены из резервной копии мира.");
   return true;
@@ -180,22 +327,35 @@ export async function restoreFromAutoBackup(mapId = DEFAULT_MAP_ID) {
 
 export async function importCampaignState(payload, mapId = DEFAULT_MAP_ID) {
   assertGM("импорт данных карты");
-  const obj = typeof payload === "string" ? JSON.parse(payload) : payload;
-  if (!obj || typeof obj !== "object" || !obj.data || typeof obj.data !== "object") {
-    throw new Error("Неверный формат файла экспорта vedmak-map.");
+  let obj;
+  if (typeof payload === "string") {
+    try {
+      obj = JSON.parse(payload);
+    } catch {
+      throw new Error("Не удалось разобрать JSON файла экспорта vedmak-map.");
+    }
+  } else {
+    obj = payload;
   }
-  const targetMap = mapId || obj.mapId || DEFAULT_MAP_ID;
-  suppressBackup = true;
+  const check = validateCampaignPayload(obj);
+  if (!check.ok) {
+    throw new Error(check.error || "Неверный формат файла экспорта vedmak-map.");
+  }
+  const rawTarget = String(mapId || obj.mapId || DEFAULT_MAP_ID);
+  if (FORBIDDEN_KEYS.has(rawTarget) || !/^[\w-]{1,64}$/.test(rawTarget)) {
+    throw new Error("Некорректный идентификатор карты в файле экспорта.");
+  }
+  const targetMap = rawTarget;
+  clearPendingBackupTimer(targetMap);
+  suppressBackupDepth++;
   beginHistoryBatch("импорт кампании", targetMap);
   try {
-    for (const key of WORLD_KEYS) {
-      if (obj.data[key] !== undefined && isValidSliceShape(key, obj.data[key])) {
-        await setMapSlice(key, obj.data[key], targetMap);
-      }
+    for (const key of check.keys) {
+      await setMapSlice(key, obj.data[key], targetMap);
     }
   } finally {
     endHistoryBatch();
-    suppressBackup = false;
+    suppressBackupDepth = Math.max(0, suppressBackupDepth - 1);
   }
   scheduleCampaignBackup(targetMap);
   emitStoreChange("import");

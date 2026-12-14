@@ -3,8 +3,8 @@
  * пинги, синхронизация камеры ведущего, живые курсоры, общие метки партии и «Уголь разведчика».
  */
 
-import { MOD_ID, DEFAULT_MAP_ID, SOCKET_NAME, isGM, assertGM, isVisibleToUser, pathLengthKm, escHtml } from "./store-defaults.mjs";
-import { getMapSlice, setMapSlice } from "./store-core.mjs";
+import { MOD_ID, DEFAULT_MAP_ID, SOCKET_NAME, WORLD_KEYS, isGM, assertGM, isVisibleToUser, pathLengthKm, escHtml } from "./store-defaults.mjs";
+import { getMapSlice, setMapSlice, runSerializedSlice } from "./store-core.mjs";
 
 const MAX_PARTY_PINS = 150;
 const PACE_SPEEDS = { foot: 24, army: 24, ride: 36, fast: 55, cart: 18, river: 45, ship: 120 };
@@ -91,6 +91,7 @@ export async function upsertPartyPin(pin, mapId = DEFAULT_MAP_ID) {
   if (!pt) return null;
   const rawStamp = String(pin.stamp || "med_camp");
   const safeStamp = rawStamp.startsWith("med_") ? rawStamp : "med_camp";
+  const gm = isGM();
   const entry = {
     id: pin.id || `pp_${foundry.utils.randomID(8)}`,
     ru: String(pin.ru ?? pin.name ?? "Метка партии").trim() || "Метка партии",
@@ -101,18 +102,31 @@ export async function upsertPartyPin(pin, mapId = DEFAULT_MAP_ID) {
     tomeUuids: sanitizeTomeUuids(pin.tomeUuids, game.user),
     authorId: String(pin.authorId || game.user?.id || ""),
     authorName: String(pin.authorName || game.user?.name || "Игрок"),
+    gmOnly: gm ? !!pin.gmOnly : false,
     partyPin: true
   };
-  if (isGM()) {
-    const list = getMapSlice("partyPins", mapId);
-    const idx = list.findIndex(x => x.id === entry.id);
-    if (idx >= 0) list[idx] = { ...list[idx], ...entry };
-    else {
+  if (gm) {
+    return runSerializedSlice("partyPins", async lock => {
+      const list = getMapSlice("partyPins", mapId);
+      const idx = list.findIndex(x => x.id === entry.id);
+      if (idx >= 0) {
+        const existing = list[idx];
+        const merged = {
+          ...existing,
+          ...entry,
+          authorId: existing.authorId || entry.authorId,
+          authorName: existing.authorName || entry.authorName,
+          gmOnly: pin.gmOnly !== undefined ? !!pin.gmOnly : !!existing.gmOnly
+        };
+        list[idx] = merged;
+        await setMapSlice("partyPins", list, mapId, { _lockToken: lock });
+        return merged;
+      }
       list.push(entry);
       if (list.length > MAX_PARTY_PINS) list.splice(0, list.length - MAX_PARTY_PINS);
-    }
-    await setMapSlice("partyPins", list, mapId);
-    return entry;
+      await setMapSlice("partyPins", list, mapId, { _lockToken: lock });
+      return entry;
+    });
   }
   if (!game.users?.activeGM) {
     ui.notifications?.warn?.("Для сохранения общей метки партии нужен ведущий в сети.");
@@ -124,9 +138,11 @@ export async function upsertPartyPin(pin, mapId = DEFAULT_MAP_ID) {
 
 export async function deletePartyPin(pinId, mapId = DEFAULT_MAP_ID) {
   if (isGM()) {
-    const list = getMapSlice("partyPins", mapId).filter(x => x.id !== pinId);
-    await setMapSlice("partyPins", list, mapId);
-    return true;
+    return runSerializedSlice("partyPins", async lock => {
+      const list = getMapSlice("partyPins", mapId).filter(x => x.id !== pinId);
+      await setMapSlice("partyPins", list, mapId, { _lockToken: lock });
+      return true;
+    });
   }
   if (!game.users?.activeGM) {
     ui.notifications?.warn?.("Для удаления общей метки партии нужен ведущий в сети.");
@@ -190,11 +206,13 @@ export async function addSketchStroke(rawStroke, mapId = DEFAULT_MAP_ID) {
   const entry = normalizeSketchStroke(rawStroke, game.user);
   if (!entry) return null;
   if (isGM()) {
-    const list = getMapSlice("sketches", mapId);
-    list.push(entry);
-    if (list.length > 260) list.splice(0, list.length - 260);
-    await setMapSlice("sketches", list, mapId);
-    return entry;
+    return runSerializedSlice("sketches", async lock => {
+      const list = getMapSlice("sketches", mapId);
+      list.push(entry);
+      if (list.length > 260) list.splice(0, list.length - 260);
+      await setMapSlice("sketches", list, mapId, { _lockToken: lock });
+      return entry;
+    });
   }
   if (!game.users?.activeGM) {
     ui.notifications?.warn?.("Чтобы сохранить набросок для всей группы, ведущий должен быть в сети.");
@@ -209,11 +227,13 @@ export async function deleteSketchStrokes(ids, mapId = DEFAULT_MAP_ID) {
   if (!idList.length) return false;
   const set = new Set(idList);
   if (isGM()) {
-    const list = getMapSlice("sketches", mapId);
-    const next = list.filter(s => !set.has(s.id));
-    if (next.length === list.length) return false;
-    await setMapSlice("sketches", next, mapId);
-    return true;
+    return runSerializedSlice("sketches", async lock => {
+      const list = getMapSlice("sketches", mapId);
+      const next = list.filter(s => !set.has(s.id));
+      if (next.length === list.length) return false;
+      await setMapSlice("sketches", next, mapId, { _lockToken: lock });
+      return true;
+    });
   }
   if (!isPlayerSketchesAllowed() || !game.users?.activeGM) return false;
   game.socket?.emit?.(SOCKET_NAME, { op: "deleteSketches", mapId, ids: idList, userId: game.user.id });
@@ -222,11 +242,13 @@ export async function deleteSketchStrokes(ids, mapId = DEFAULT_MAP_ID) {
 
 export async function undoSketchStroke(mapId = DEFAULT_MAP_ID) {
   if (isGM()) {
-    const list = getMapSlice("sketches", mapId);
-    if (!list.length) return false;
-    list.pop();
-    await setMapSlice("sketches", list, mapId);
-    return true;
+    return runSerializedSlice("sketches", async lock => {
+      const list = getMapSlice("sketches", mapId);
+      if (!list.length) return false;
+      list.pop();
+      await setMapSlice("sketches", list, mapId, { _lockToken: lock });
+      return true;
+    });
   }
   if (!isPlayerSketchesAllowed() || !game.users?.activeGM) return false;
   game.socket?.emit?.(SOCKET_NAME, { op: "undoSketch", mapId, userId: game.user.id });
@@ -235,11 +257,13 @@ export async function undoSketchStroke(mapId = DEFAULT_MAP_ID) {
 
 export async function clearSketches(mapId = DEFAULT_MAP_ID, onlyOwn = false) {
   if (isGM()) {
-    const list = getMapSlice("sketches", mapId);
-    const next = onlyOwn ? list.filter(s => s.authorId !== game.user.id) : [];
-    if (next.length === list.length) return false;
-    await setMapSlice("sketches", next, mapId);
-    return true;
+    return runSerializedSlice("sketches", async lock => {
+      const list = getMapSlice("sketches", mapId);
+      const next = onlyOwn ? list.filter(s => s.authorId !== game.user.id) : [];
+      if (next.length === list.length) return false;
+      await setMapSlice("sketches", next, mapId, { _lockToken: lock });
+      return true;
+    });
   }
   if (!isPlayerSketchesAllowed() || !game.users?.activeGM) return false;
   game.socket?.emit?.(SOCKET_NAME, { op: "clearOwnSketches", mapId, userId: game.user.id });
@@ -302,7 +326,7 @@ export function getProposedRoutes(mapId = DEFAULT_MAP_ID) {
   return list.filter(p => p && Array.isArray(p.coords) && p.coords.length >= 2);
 }
 
-async function writeProposalsSlice(mapId, nextProposals, { activePlan = undefined, recordHistory = false } = {}) {
+async function writeProposalsSlice(mapId, nextProposals, { activePlan = undefined, recordHistory = false, _lockToken = null } = {}) {
   const cur = getMapSlice("plannedRoute", mapId);
   let base = activePlan;
   if (base === undefined) {
@@ -317,7 +341,7 @@ async function writeProposalsSlice(mapId, nextProposals, { activePlan = undefine
   const value = base
     ? { ...base, ...(cleanProps.length ? { proposals: cleanProps } : {}) }
     : (cleanProps.length ? { proposals: cleanProps } : null);
-  await setMapSlice("plannedRoute", value, mapId, { recordHistory });
+  await setMapSlice("plannedRoute", value, mapId, { recordHistory, ...(_lockToken ? { _lockToken } : {}) });
   return value;
 }
 
@@ -347,9 +371,11 @@ export async function proposeRoute(rawProposal, mapId = DEFAULT_MAP_ID) {
   const entry = normalizeProposedRoute(rawProposal, game.user);
   if (!entry) return null;
   if (isGM()) {
-    const next = appendProposalList(getProposedRoutes(mapId), entry, game.user);
-    await writeProposalsSlice(mapId, next);
-    return entry;
+    return runSerializedSlice("plannedRoute", async lock => {
+      const next = appendProposalList(getProposedRoutes(mapId), entry, game.user);
+      await writeProposalsSlice(mapId, next, { _lockToken: lock });
+      return entry;
+    });
   }
   if (!game.users?.activeGM) {
     ui.notifications?.warn?.("Чтобы предложить маршрут ведущему, ведущий должен быть в сети.");
@@ -363,11 +389,13 @@ export async function proposeRoute(rawProposal, mapId = DEFAULT_MAP_ID) {
 export async function removeProposedRoute(proposalId, mapId = DEFAULT_MAP_ID) {
   if (!proposalId) return false;
   if (isGM()) {
-    const cur = getProposedRoutes(mapId);
-    const next = cur.filter(p => p.id !== proposalId);
-    if (next.length === cur.length) return false;
-    await writeProposalsSlice(mapId, next);
-    return true;
+    return runSerializedSlice("plannedRoute", async lock => {
+      const cur = getProposedRoutes(mapId);
+      const next = cur.filter(p => p.id !== proposalId);
+      if (next.length === cur.length) return false;
+      await writeProposalsSlice(mapId, next, { _lockToken: lock });
+      return true;
+    });
   }
   if (!game.users?.activeGM) {
     ui.notifications?.warn?.("Для отзыва предложенного маршрута нужен ведущий в сети.");
@@ -380,32 +408,34 @@ export async function removeProposedRoute(proposalId, mapId = DEFAULT_MAP_ID) {
 /** Утвердить предложенный маршрут игрока как официальный «План пути» (только ГМ) и убрать его из предложений. */
 export async function approveProposedRoute(proposalId, mapId = DEFAULT_MAP_ID, opts = {}) {
   assertGM("утверждение маршрута");
-  const cur = getProposedRoutes(mapId);
-  const target = cur.find(p => p.id === proposalId);
-  if (!target) return null;
-  const remaining = cur.filter(p => p.id !== proposalId);
-  const autoTitle = (target.from && target.to)
-    ? `${target.from} → ${target.to}`
-    : (target.to ? `Путь к ${target.to}` : (target.from ? `Из ${target.from}` : "План пути"));
-  const plan = {
-    id: `pr_${foundry.utils.randomID(7)}`,
-    title: String(opts.title || autoTitle).trim() || "План пути",
-    coords: target.coords.map(p => [Number(Number(p[0]).toFixed(4)), Number(Number(p[1]).toFixed(4))]),
-    paceKey: String(target.paceKey || "ride"),
-    paceLabel: String(target.paceLabel || "Верхом"),
-    distanceKm: Math.round(Number(target.km) || 0),
-    days: Number(Number(target.days || 0).toFixed(2)),
-    daysLabel: String(target.daysLabel || ""),
-    roadNames: Array.isArray(target.roadNames) ? target.roadNames.slice(0, 12) : [],
-    waypoints: Array.isArray(opts.waypoints) ? opts.waypoints.slice(0, 40) : [],
-    color: String(opts.color || "#5ed6b8"),
-    fromPlaceId: String(target.fromPlaceId || ""),
-    toPlaceId: String(target.toPlaceId || ""),
-    proposedBy: String(target.authorName || ""),
-    updatedAt: Date.now()
-  };
-  await writeProposalsSlice(mapId, remaining, { activePlan: plan, recordHistory: true });
-  return plan;
+  return runSerializedSlice("plannedRoute", async lock => {
+    const cur = getProposedRoutes(mapId);
+    const target = cur.find(p => p.id === proposalId);
+    if (!target) return null;
+    const remaining = cur.filter(p => p.id !== proposalId);
+    const autoTitle = (target.from && target.to)
+      ? `${target.from} → ${target.to}`
+      : (target.to ? `Путь к ${target.to}` : (target.from ? `Из ${target.from}` : "План пути"));
+    const plan = {
+      id: `pr_${foundry.utils.randomID(7)}`,
+      title: String(opts.title || autoTitle).trim() || "План пути",
+      coords: target.coords.map(p => [Number(Number(p[0]).toFixed(4)), Number(Number(p[1]).toFixed(4))]),
+      paceKey: String(target.paceKey || "ride"),
+      paceLabel: String(target.paceLabel || "Верхом"),
+      distanceKm: Math.round(Number(target.km) || 0),
+      days: Number(Number(target.days || 0).toFixed(2)),
+      daysLabel: String(target.daysLabel || ""),
+      roadNames: Array.isArray(target.roadNames) ? target.roadNames.slice(0, 12) : [],
+      waypoints: Array.isArray(opts.waypoints) ? opts.waypoints.slice(0, 40) : [],
+      color: String(opts.color || "#5ed6b8"),
+      fromPlaceId: String(target.fromPlaceId || ""),
+      toPlaceId: String(target.toPlaceId || ""),
+      proposedBy: String(target.authorName || ""),
+      updatedAt: Date.now()
+    };
+    await writeProposalsSlice(mapId, remaining, { activePlan: plan, recordHistory: true, _lockToken: lock });
+    return plan;
+  });
 }
 
 /* --------------------- Живые курсоры и пинги --------------------- */
@@ -460,31 +490,21 @@ export function emitMapPing({ lng, lat, mapId = DEFAULT_MAP_ID, pull = false } =
 }
 
 /* Аудит R3 (SEC-1, MAP-1): автор сообщения — только от сервера Foundry (второй аргумент), id карты проверяется,
-   а запись среза «прочитать — изменить — записать» идёт по очереди на ключ «срез:карта». */
+   а запись среза «прочитать — изменить — записать» идёт по общей очереди `runSerializedSlice` с локальными правками ГМ. */
 const FORBIDDEN_MAP_IDS = new Set(["__proto__", "constructor", "prototype"]);
-const KNOWN_SLICES = ["tokens", "places", "sketches", "partyPins", "fog", "hazards", "warZones", "plannedRoute"];
 function safeMapId(raw) {
   const id = String(raw || DEFAULT_MAP_ID);
   if (id === DEFAULT_MAP_ID) return id;
   if (FORBIDDEN_MAP_IDS.has(id) || !/^[\w-]{1,64}$/.test(id)) return null;
-  // Чужой игрок не заводит новые карты в настройках мира: только те, у которых уже есть данные
-  for (const key of KNOWN_SLICES) {
+  // Зарегистрированный пресет карты (включая кастомные карты до первой записи в БД мира)
+  if (game.vedmakMap?.hasPreset?.(id)) return id;
+  // Или карта, для которой уже есть сохранённые срезы в настройках мира
+  for (const key of WORLD_KEYS) {
     let all = null;
     try { all = game.settings.get(MOD_ID, key); } catch { continue; }
     if (all && Object.prototype.hasOwnProperty.call(all, id)) return id;
   }
-  return game.vedmakMap?.hasPreset?.(id) ? id : null;
-}
-
-const sliceQueues = new Map();
-/** Выполнить fn строго после предыдущих записей с тем же ключом (одна очередь на срез карты). */
-function serialByKey(key, fn) {
-  const prev = sliceQueues.get(key) ?? Promise.resolve();
-  const run = prev.then(fn, fn);
-  const tail = run.catch(() => {});
-  sliceQueues.set(key, tail);
-  tail.then(() => { if (sliceQueues.get(key) === tail) sliceQueues.delete(key); });
-  return run;
+  return null;
 }
 
 export function registerSocketHandler() {
@@ -566,25 +586,25 @@ export function registerSocketHandler() {
       if (!user.isGM && !isPlayerSketchesAllowed()) return;
       const entry = normalizeSketchStroke(msg.stroke, user);
       if (!entry) return;
-      return serialByKey(`sketches:${mapId}`, async () => {
+      return runSerializedSlice("sketches", async lock => {
         const list = getMapSlice("sketches", mapId);
         list.push(entry);
         if (list.length > 260) list.splice(0, list.length - 260);
-        await setMapSlice("sketches", list, mapId, { recordHistory: false });
+        await setMapSlice("sketches", list, mapId, { recordHistory: false, _lockToken: lock });
       });
     }
     if (msg.op === "deleteSketches") {
       if ((!user.isGM && !isPlayerSketchesAllowed()) || !Array.isArray(msg.ids)) return;
       const set = new Set(msg.ids);
-      return serialByKey(`sketches:${mapId}`, async () => {
+      return runSerializedSlice("sketches", async lock => {
         const list = getMapSlice("sketches", mapId);
         const next = list.filter(s => !set.has(s.id) || (!user.isGM && s.authorId !== user.id));
-        if (next.length !== list.length) await setMapSlice("sketches", next, mapId, { recordHistory: false });
+        if (next.length !== list.length) await setMapSlice("sketches", next, mapId, { recordHistory: false, _lockToken: lock });
       });
     }
     if (msg.op === "undoSketch") {
       if (!user.isGM && !isPlayerSketchesAllowed()) return;
-      return serialByKey(`sketches:${mapId}`, async () => {
+      return runSerializedSlice("sketches", async lock => {
         const list = getMapSlice("sketches", mapId);
         let idx = -1;
         for (let i = list.length - 1; i >= 0; i--) {
@@ -592,26 +612,26 @@ export function registerSocketHandler() {
         }
         if (idx >= 0) {
           list.splice(idx, 1);
-          await setMapSlice("sketches", list, mapId, { recordHistory: false });
+          await setMapSlice("sketches", list, mapId, { recordHistory: false, _lockToken: lock });
         }
       });
     }
     if (msg.op === "clearOwnSketches") {
       if (!user.isGM && !isPlayerSketchesAllowed()) return;
-      return serialByKey(`sketches:${mapId}`, async () => {
+      return runSerializedSlice("sketches", async lock => {
         const list = getMapSlice("sketches", mapId);
         const next = list.filter(s => s.authorId !== user.id);
-        if (next.length !== list.length) await setMapSlice("sketches", next, mapId, { recordHistory: false });
+        if (next.length !== list.length) await setMapSlice("sketches", next, mapId, { recordHistory: false, _lockToken: lock });
       });
     }
     if (msg.op === "upsertPartyPin") {
       const pin = msg.pin;
       const pt = clampCoord(pin?.lng, pin?.lat, 4);
       if (!pin || !pt) return;
-      return serialByKey(`partyPins:${mapId}`, async () => {
+      return runSerializedSlice("partyPins", async lock => {
         const list = getMapSlice("partyPins", mapId);
         const existing = list.find(x => x.id === pin.id);
-        if (existing && !user.isGM && (!existing.authorId || existing.authorId !== user.id)) return;
+        if (existing && !user.isGM && (existing.gmOnly || !existing.authorId || existing.authorId !== user.id)) return;
         const rawStamp = String(pin.stamp || "med_camp").slice(0, 48);
         const clean = {
           id: existing ? existing.id : (String(pin.id || "").startsWith("pp_") ? String(pin.id).slice(0, 40) : `pp_${foundry.utils.randomID(8)}`),
@@ -623,6 +643,7 @@ export function registerSocketHandler() {
           tomeUuids: sanitizeTomeUuids(pin.tomeUuids, user),
           authorId: existing?.authorId || user.id,
           authorName: existing?.authorName || user.name || "Игрок",
+          gmOnly: user.isGM ? !!pin.gmOnly : false,
           partyPin: true
         };
         const idx = list.findIndex(x => x.id === clean.id);
@@ -635,25 +656,25 @@ export function registerSocketHandler() {
           }
           list.push(clean);
         }
-        await setMapSlice("partyPins", list, mapId, { recordHistory: false });
+        await setMapSlice("partyPins", list, mapId, { recordHistory: false, _lockToken: lock });
       });
     }
     if (msg.op === "deletePartyPin") {
       if (!msg.pinId) return;
-      return serialByKey(`partyPins:${mapId}`, async () => {
+      return runSerializedSlice("partyPins", async lock => {
         const list = getMapSlice("partyPins", mapId);
         const target = list.find(x => x.id === msg.pinId);
         if (!target) return;
-        if (!user.isGM && target.authorId !== user.id) return;
-        await setMapSlice("partyPins", list.filter(x => x.id !== msg.pinId), mapId, { recordHistory: false });
+        if (!user.isGM && (target.gmOnly || target.authorId !== user.id)) return;
+        await setMapSlice("partyPins", list.filter(x => x.id !== msg.pinId), mapId, { recordHistory: false, _lockToken: lock });
       });
     }
     if (msg.op === "proposeRoute") {
       const entry = normalizeProposedRoute(msg.proposal, user);
       if (!entry) return;
-      return serialByKey(`plannedRoute:${mapId}`, async () => {
+      return runSerializedSlice("plannedRoute", async lock => {
         const next = appendProposalList(getProposedRoutes(mapId), entry, user);
-        await writeProposalsSlice(mapId, next);
+        await writeProposalsSlice(mapId, next, { _lockToken: lock });
         const routeTitle = (entry.from && entry.to)
           ? `${entry.from} → ${entry.to}`
           : (entry.to || entry.from || "маршрут");
@@ -662,23 +683,25 @@ export function registerSocketHandler() {
     }
     if (msg.op === "removeProposedRoute") {
       if (!msg.proposalId) return;
-      return serialByKey(`plannedRoute:${mapId}`, async () => {
+      return runSerializedSlice("plannedRoute", async lock => {
         const cur = getProposedRoutes(mapId);
         const target = cur.find(x => x.id === msg.proposalId);
         if (!target) return;
         if (!user.isGM && target.authorId !== user.id) return;
         const next = cur.filter(x => x.id !== msg.proposalId);
-        await writeProposalsSlice(mapId, next);
+        await writeProposalsSlice(mapId, next, { _lockToken: lock });
       });
     }
     if (msg.op === "moveToken" || msg.op === "moveTokensBatch") {
       const batch = msg.op === "moveTokensBatch"
         ? (Array.isArray(msg.moves) ? msg.moves.slice(0, 64) : [])
         : [{ tokenId: msg.tokenId, lng: msg.lng, lat: msg.lat }];
-      return serialByKey(`tokens:${mapId}`, async () => {
+      // Прогреваем полигоны держав ДО захвата очереди и расчёта realmId (защита от «холодного» клиента ГМ, не открывавшего карту)
+      const { findRealmAtPoint, loadRealmsAssets, getCanonicalRealms } = await import("./realms.mjs");
+      await loadRealmsAssets().catch(() => {});
+      const realmsReady = mapId !== DEFAULT_MAP_ID || getCanonicalRealms().length > 0;
+      return runSerializedSlice("tokens", async lock => {
         const list = getMapSlice("tokens", mapId);
-        // Аудит R3 (MAP-5): держава под фишкой пересчитывается сразу (у игрока ведущего-клиента для этого нет)
-        const { findRealmAtPoint } = await import("./realms.mjs");
         let changed = false;
         let partyRealm = null;
         for (const item of batch) {
@@ -701,12 +724,17 @@ export function registerSocketHandler() {
           tok.lng = pt[0];
           tok.lat = pt[1];
           const realm = findRealmAtPoint(tok.lng, tok.lat, mapId);
-          tok.realmId = realm?.id || "";
-          tok.realmName = realm?.ru || "";
+          if (realm) {
+            tok.realmId = realm.id || "";
+            tok.realmName = realm.ru || "";
+          } else if (realmsReady) {
+            tok.realmId = "";
+            tok.realmName = "";
+          }
           if (tok.party && realm) partyRealm = realm;
           changed = true;
         }
-        if (changed) await setMapSlice("tokens", list, mapId, { recordHistory: false });
+        if (changed) await setMapSlice("tokens", list, mapId, { recordHistory: false, _lockToken: lock });
         if (partyRealm && !user.isGM) await game.vedmak?.continent?.syncRegionFromRealm?.(partyRealm);
       });
     }

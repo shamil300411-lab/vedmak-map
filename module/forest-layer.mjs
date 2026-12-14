@@ -773,9 +773,11 @@ async function loadNeighborParentAlpha(srcX, srcY, p8OffX, p8OffY, p8Span, padZ8
           const buf = await fetchRawContinentTile("forest", 8, n.nx, n.ny, { demand: true });
           if (!buf) return null;
           const bmp = await createImageBitmap(new Blob([buf], { type: "image/webp" }));
-          const entry = getParentAlpha8(n.key, bmp);
-          bmp.close?.();
-          return entry;
+          try {
+            return getParentAlpha8(n.key, bmp);
+          } finally {
+            bmp.close?.();
+          }
         })().finally(() => {
           inFlightParentAlpha.delete(n.key);
         });
@@ -1665,6 +1667,7 @@ export function registerContinentForestProtocol(gl) {
         });
         if (!res.fallback) {
           if (!res.bitmap) return await makeEmptyForestTileResult(sig);
+          if (sig?.aborted) { res.bitmap.close?.(); throw new DOMException("Aborted", "AbortError"); }
           if (tileLocalKey) {
             const cacheCv = makeCanvas(TILE_PX, TILE_PX);
             const cacheCtx = cacheCv.getContext("2d");
@@ -1700,160 +1703,156 @@ export function registerContinentForestProtocol(gl) {
     // Декодируем базовый WebP (для z<=8 — сам тайл; для z>=9 — родительский z=8 для точной альфа-маски скал/рек!)
     let parentEntry = isLiveHd ? (srcHasForest ? parentAlphaCache.get(pKey) : EMPTY_PARENT_ALPHA_ENTRY) : null;
     let baseBmp = null;
-    if (hasBaseTile && (!isLiveHd || !parentEntry || !grid || !sprites)) {
-      baseBmp = await createImageBitmap(new Blob([rawBuf], { type: "image/webp" }));
-      if (sig?.aborted) { baseBmp.close?.(); throw new DOMException("Aborted", "AbortError"); }
-      if (isLiveHd && !parentEntry) {
-        parentEntry = getParentAlpha8(pKey, baseBmp);
+    try {
+      if (hasBaseTile && (!isLiveHd || !parentEntry || !grid || !sprites)) {
+        baseBmp = await createImageBitmap(new Blob([rawBuf], { type: "image/webp" }));
+        if (sig?.aborted) throw new DOMException("Aborted", "AbortError");
+        if (isLiveHd && !parentEntry) {
+          parentEntry = getParentAlpha8(pKey, baseBmp);
+        }
       }
-    }
 
-    // Все асинхронные операции (loadNeighborParentAlpha) выполняем строго ДО захвата sharedForestCv (0 гонок между тайлами!)
-    let liveNeighbors = null;
-    let p8Span = 0, p8OffX = 0, p8OffY = 0;
-    if (isLiveHd && grid && sprites) {
-      p8Span = TILE_PX / (2 ** p8Shift);
-      p8OffX = (tx - (srcX << p8Shift)) * p8Span;
-      p8OffY = (ty - (srcY << p8Shift)) * p8Span;
-      try {
+      // Все асинхронные операции (loadNeighborParentAlpha) выполняем строго ДО захвата sharedForestCv (0 гонок между тайлами!)
+      let liveNeighbors = null;
+      let p8Span = 0, p8OffX = 0, p8OffY = 0;
+      if (isLiveHd && grid && sprites) {
+        p8Span = TILE_PX / (2 ** p8Shift);
+        p8OffX = (tx - (srcX << p8Shift)) * p8Span;
+        p8OffY = (ty - (srcY << p8Shift)) * p8Span;
         liveNeighbors = await loadNeighborParentAlpha(srcX, srcY, p8OffX, p8OffY, p8Span, 51.0 * 1.85 + 24, sig);
-      } catch (err) {
-        baseBmp?.close?.();
-        throw err;
+        if (sig?.aborted) throw new DOMException("Aborted", "AbortError");
+        if (parentEntry?.empty && !hitEdits.length && !Object.values(liveNeighbors).some(e => e && !e.empty)) {
+          return await makeEmptyForestTileResult(sig);
+        }
       }
+
+      // С этого места и до transferToImageBitmap() нет ни одного await — sharedForestCv полностью защищён от гонок!
+      const useShared = !tileLocalKey && typeof OffscreenCanvas !== "undefined";
+      let cv, ctx;
+      if (useShared) {
+        if (!sharedForestCv) {
+          sharedForestCv = new OffscreenCanvas(TILE_PX, TILE_PX);
+          sharedForestCtx = sharedForestCv.getContext("2d");
+        }
+        cv = sharedForestCv;
+        ctx = sharedForestCtx;
+        ctx.globalCompositeOperation = "source-over";
+        ctx.globalAlpha = 1;
+        ctx.clearRect(0, 0, TILE_PX, TILE_PX);
+      } else {
+        cv = makeCanvas(TILE_PX, TILE_PX);
+        ctx = cv.getContext("2d");
+        ctx.globalCompositeOperation = "source-over";
+        ctx.globalAlpha = 1;
+      }
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = "high";
+
+      let origAlpha = null;
+      if (isLiveHd && grid && sprites) {
+        renderCanonicalHdForestTile(ctx, z, tx, ty, grid, sprites, parentEntry, p8Shift, p8OffX, p8OffY, liveNeighbors);
+        if (baseBmp) { baseBmp.close?.(); baseBmp = null; }
+        if (hasClearEdits) origAlpha = captureCanonicalForestAlpha(cv);
+      } else if (baseBmp) {
+        if (isLiveHd) {
+          // Fallback до загрузки сетки: чистый кроп квадранта родительского z=8
+          const span = TILE_PX / (2 ** p8Shift);
+          const offX = (tx - (srcX << p8Shift)) * span;
+          const offY = (ty - (srcY << p8Shift)) * span;
+          ctx.drawImage(baseBmp, offX, offY, span, span, 0, 0, TILE_PX, TILE_PX);
+        } else {
+          if (hasClearEdits) origAlpha = captureCanonicalForestAlpha(baseBmp);
+          ctx.drawImage(baseBmp, 0, 0, TILE_PX, TILE_PX);
+        }
+        baseBmp.close?.();
+        baseBmp = null;
+      }
+
+      const zf = 2 ** (z - 6);
+
+      // 1. Органическая чистая вырезка канонического леса по точному контуру кисти (0 размытых полупрозрачных призраков!)
+      for (const ed of hitEdits) {
+        if (ed.action !== "clear" && ed.action !== "replace") continue;
+        carveOrganicBrush(ctx, ed, z, tx, ty);
+      }
+
+      // 2. Просеки пользовательских дорог, пользовательских рек и поляны поселений в базовом лесу
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      const steps = [[1.48, 0.28], [1.14, 0.62], [0.85, 0.96]];
+      const yShift = Math.max(1.5, 3.0 * (zf ** 0.42));
+
+      for (const r of hitRoads) {
+        const baseW = r.kind === "highway" ? 10.0 : r.kind === "road" ? 7.8 : 5.8;
+        const cw = Math.max(4.5, baseW * (zf ** 0.46));
+        ctx.beginPath();
+        r.coords.forEach(([lng, lat], i) => {
+          const [px, py] = projectToTile(lng, lat, z, tx, ty);
+          if (i === 0) ctx.moveTo(px, py + yShift);
+          else ctx.lineTo(px, py + yShift);
+        });
+        for (const [mul, a] of steps) {
+          ctx.strokeStyle = `rgba(0,0,0,${a})`;
+          ctx.lineWidth = cw * mul;
+          ctx.stroke();
+        }
+      }
+
+      for (const rv of hitRivers) {
+        const cw = Math.max(5.5, 11.5 * rv.widthScale * (zf ** 0.52));
+        ctx.beginPath();
+        rv.coords.forEach(([lng, lat], i) => {
+          const [px, py] = projectToTile(lng, lat, z, tx, ty);
+          if (i === 0) ctx.moveTo(px, py + yShift * 0.7);
+          else ctx.lineTo(px, py + yShift * 0.7);
+        });
+        for (const [mul, a] of [[1.42, 0.34], [1.10, 0.72], [0.85, 0.98]]) {
+          ctx.strokeStyle = `rgba(0,0,0,${a})`;
+          ctx.lineWidth = cw * mul;
+          ctx.stroke();
+        }
+      }
+
+      for (const c of hitClearings) {
+        const [px, py] = projectToTile(c.lng, c.lat, z, tx, ty);
+        const baseR = { 1: 30, 2: 24, 3: 19, 4: 15, 5: 11 }[c.tier] ?? 20;
+        const rad = Math.max(12, baseR * c.scale * (zf ** 0.44));
+        carveGlade(ctx, px, py, rad, c.seed || 7);
+      }
+
+      // 3. Рисуем настоящие живописные 3/4-деревья посадок И целую опушку вдоль свежих вырубок!
+      if ((hasPlantEdits || (hasClearEdits && !!origAlpha)) && sprites) {
+        renderPlantedTreesOnTile(ctx, z, tx, ty, hitEdits, avoidRoads, avoidRivers, hitClearings, sprites, origAlpha);
+      }
+
+      ctx.globalCompositeOperation = "source-over";
+      ctx.globalAlpha = 1;
       if (sig?.aborted) {
-        baseBmp?.close?.();
+        if (!useShared) { cv.width = 0; cv.height = 0; }
         throw new DOMException("Aborted", "AbortError");
       }
-      if (parentEntry?.empty && !hitEdits.length && !Object.values(liveNeighbors).some(e => e && !e.empty)) {
-        baseBmp?.close?.();
-        return await makeEmptyForestTileResult(sig);
+      if (tileLocalKey && typeof createImageBitmap === "function") {
+        forestRenderLruSet(tileLocalKey, cv);
+        const outBmp = await createImageBitmap(cv);
+        if (sig?.aborted) { outBmp.close?.(); throw new DOMException("Aborted", "AbortError"); }
+        return { data: outBmp };
       }
-    }
-
-    // С этого места и до transferToImageBitmap() нет ни одного await — sharedForestCv полностью защищён от гонок!
-    const useShared = !tileLocalKey && typeof OffscreenCanvas !== "undefined";
-    let cv, ctx;
-    if (useShared) {
-      if (!sharedForestCv) {
-        sharedForestCv = new OffscreenCanvas(TILE_PX, TILE_PX);
-        sharedForestCtx = sharedForestCv.getContext("2d");
+      // Zero-copy передача GPU-текстуры без удержания 512×512 OffscreenCanvas в памяти!
+      if (typeof cv.transferToImageBitmap === "function") {
+        return { data: cv.transferToImageBitmap() };
       }
-      cv = sharedForestCv;
-      ctx = sharedForestCtx;
-      ctx.globalCompositeOperation = "source-over";
-      ctx.globalAlpha = 1;
-      ctx.clearRect(0, 0, TILE_PX, TILE_PX);
-    } else {
-      cv = makeCanvas(TILE_PX, TILE_PX);
-      ctx = cv.getContext("2d");
-      ctx.globalCompositeOperation = "source-over";
-      ctx.globalAlpha = 1;
-    }
-    ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = "high";
-
-    let origAlpha = null;
-    if (isLiveHd && grid && sprites) {
-      renderCanonicalHdForestTile(ctx, z, tx, ty, grid, sprites, parentEntry, p8Shift, p8OffX, p8OffY, liveNeighbors);
-      if (baseBmp) { baseBmp.close?.(); baseBmp = null; }
-      if (hasClearEdits) origAlpha = captureCanonicalForestAlpha(cv);
-    } else if (baseBmp) {
-      if (isLiveHd) {
-        // Fallback до загрузки сетки: чистый кроп квадранта родительского z=8
-        const span = TILE_PX / (2 ** p8Shift);
-        const offX = (tx - (srcX << p8Shift)) * span;
-        const offY = (ty - (srcY << p8Shift)) * span;
-        ctx.drawImage(baseBmp, offX, offY, span, span, 0, 0, TILE_PX, TILE_PX);
-      } else {
-        if (hasClearEdits) origAlpha = captureCanonicalForestAlpha(baseBmp);
-        ctx.drawImage(baseBmp, 0, 0, TILE_PX, TILE_PX);
+      if (typeof createImageBitmap === "function") {
+        const outBmp = await createImageBitmap(cv);
+        if (!useShared) { cv.width = 0; cv.height = 0; }
+        if (sig?.aborted) { outBmp.close?.(); throw new DOMException("Aborted", "AbortError"); }
+        return { data: outBmp };
       }
-      baseBmp.close?.();
+      return { data: await canvasToTileImage(cv) };
+    } finally {
+      baseBmp?.close?.();
     }
-
-    const zf = 2 ** (z - 6);
-
-    // 1. Органическая чистая вырезка канонического леса по точному контуру кисти (0 размытых полупрозрачных призраков!)
-    for (const ed of hitEdits) {
-      if (ed.action !== "clear" && ed.action !== "replace") continue;
-      carveOrganicBrush(ctx, ed, z, tx, ty);
-    }
-
-    // 2. Просеки пользовательских дорог, пользовательских рек и поляны поселений в базовом лесу
-    ctx.globalCompositeOperation = "destination-out";
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-
-    const steps = [[1.48, 0.28], [1.14, 0.62], [0.85, 0.96]];
-    const yShift = Math.max(1.5, 3.0 * (zf ** 0.42));
-
-    for (const r of hitRoads) {
-      const baseW = r.kind === "highway" ? 10.0 : r.kind === "road" ? 7.8 : 5.8;
-      const cw = Math.max(4.5, baseW * (zf ** 0.46));
-      ctx.beginPath();
-      r.coords.forEach(([lng, lat], i) => {
-        const [px, py] = projectToTile(lng, lat, z, tx, ty);
-        if (i === 0) ctx.moveTo(px, py + yShift);
-        else ctx.lineTo(px, py + yShift);
-      });
-      for (const [mul, a] of steps) {
-        ctx.strokeStyle = `rgba(0,0,0,${a})`;
-        ctx.lineWidth = cw * mul;
-        ctx.stroke();
-      }
-    }
-
-    for (const rv of hitRivers) {
-      const cw = Math.max(5.5, 11.5 * rv.widthScale * (zf ** 0.52));
-      ctx.beginPath();
-      rv.coords.forEach(([lng, lat], i) => {
-        const [px, py] = projectToTile(lng, lat, z, tx, ty);
-        if (i === 0) ctx.moveTo(px, py + yShift * 0.7);
-        else ctx.lineTo(px, py + yShift * 0.7);
-      });
-      for (const [mul, a] of [[1.42, 0.34], [1.10, 0.72], [0.85, 0.98]]) {
-        ctx.strokeStyle = `rgba(0,0,0,${a})`;
-        ctx.lineWidth = cw * mul;
-        ctx.stroke();
-      }
-    }
-
-    for (const c of hitClearings) {
-      const [px, py] = projectToTile(c.lng, c.lat, z, tx, ty);
-      const baseR = { 1: 30, 2: 24, 3: 19, 4: 15, 5: 11 }[c.tier] ?? 20;
-      const rad = Math.max(12, baseR * c.scale * (zf ** 0.44));
-      carveGlade(ctx, px, py, rad, c.seed || 7);
-    }
-
-    // 3. Рисуем настоящие живописные 3/4-деревья посадок И целую опушку вдоль свежих вырубок!
-    if ((hasPlantEdits || (hasClearEdits && !!origAlpha)) && sprites) {
-      renderPlantedTreesOnTile(ctx, z, tx, ty, hitEdits, avoidRoads, avoidRivers, hitClearings, sprites, origAlpha);
-    }
-
-    ctx.globalCompositeOperation = "source-over";
-    ctx.globalAlpha = 1;
-    if (sig?.aborted) {
-      if (!useShared) { cv.width = 0; cv.height = 0; }
-      throw new DOMException("Aborted", "AbortError");
-    }
-    if (tileLocalKey && typeof createImageBitmap === "function") {
-      forestRenderLruSet(tileLocalKey, cv);
-      const outBmp = await createImageBitmap(cv);
-      if (sig?.aborted) { outBmp.close?.(); throw new DOMException("Aborted", "AbortError"); }
-      return { data: outBmp };
-    }
-    // Zero-copy передача GPU-текстуры без удержания 512×512 OffscreenCanvas в памяти!
-    if (typeof cv.transferToImageBitmap === "function") {
-      return { data: cv.transferToImageBitmap() };
-    }
-    if (typeof createImageBitmap === "function") {
-      const outBmp = await createImageBitmap(cv);
-      if (!useShared) { cv.width = 0; cv.height = 0; }
-      if (sig?.aborted) { outBmp.close?.(); throw new DOMException("Aborted", "AbortError"); }
-      return { data: outBmp };
-    }
-    return { data: await canvasToTileImage(cv) };
   });
 }
 
@@ -1904,12 +1903,30 @@ export function bindForestMap(map, mapId = DEFAULT_MAP_ID) {
   }
 }
 
+/** Освобождает ссылки на уничтоженный экземпляр MapLibre, слушатель зума и GPU-кэш лесов. */
+export function unbindForestMap(map) {
+  if (timer) { clearTimeout(timer); timer = 0; }
+  if (forestZoomWatchMap && forestZoomWatchFn && (!map || forestZoomWatchMap === map)) {
+    try { forestZoomWatchMap.off("zoom", forestZoomWatchFn); } catch {}
+    forestZoomWatchMap = null;
+    forestZoomWatchFn = null;
+  }
+  if (!map || activeMap === map) {
+    activeMap = null;
+    for (const cv of forestRenderedCache.values()) {
+      if (cv) { try { cv.width = 0; cv.height = 0; } catch {} }
+    }
+    forestRenderedCache.clear();
+  }
+}
+
 export function refreshForestCarving(map = activeMap, mapId = activeMapId, immediate = false) {
   const m = map ?? activeMap;
   activeMapId = mapId;
   if (!m) return;
   const run = () => {
     timer = 0;
+    if (!m.style) return;
     const src = m.getSource?.("vm-forest-src");
     if (!src?.setTiles) return;
     const shapes = getCarveShapes(activeMapId);

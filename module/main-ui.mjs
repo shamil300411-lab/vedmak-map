@@ -271,18 +271,33 @@ export function createMapUI(host) {
     return canvas?.scene ?? game.scenes?.current ?? game.scenes?.active ?? null;
   }
 
+  function canUserSeeScene(s) {
+    if (!s) return false;
+    if (isGM()) return true;
+    if (s.active) return true;
+    if (s.testUserPermission?.(game.user, "OBSERVER")) return true;
+    // Для LIMITED показываем сцену игроку, только если она не скрыта из навигации (s.navigation)
+    return !!(s.navigation && s.testUserPermission?.(game.user, "LIMITED"));
+  }
+
+  function getSceneDisplayName(s) {
+    if (!s) return "Сцена";
+    if (isGM()) return s.name || "Сцена";
+    if (!canUserSeeScene(s)) return "Сцена";
+    return s.navName || s.name || "Сцена";
+  }
+
   function getVisibleScenesList() {
-    const list = [...(game.scenes ?? [])].filter(s => {
-      if (isGM()) return true;
-      return s.active || s.navigation || s.testUserPermission?.(game.user, "OBSERVER");
-    });
-    return list.sort((a, b) => (b.active - a.active) || ((a.navOrder ?? 0) - (b.navOrder ?? 0)) || a.name.localeCompare(b.name, "ru"));
+    const gm = isGM();
+    const list = [...(game.scenes ?? [])].filter(s => canUserSeeScene(s));
+    const labelOf = s => (gm ? (s.name || "") : (s.navName || s.name || ""));
+    return list.sort((a, b) => (b.active - a.active) || ((a.navOrder ?? 0) - (b.navOrder ?? 0)) || labelOf(a).localeCompare(labelOf(b), "ru"));
   }
 
   function syncSceneButtons() {
     if (!curtainEl) return;
     const sc = getCurrentScene();
-    const name = sc?.name || "Сцена";
+    const name = getSceneDisplayName(sc);
     const mainBtn = curtainEl.querySelector("[data-vm-to-scene]");
     if (mainBtn) {
       mainBtn.title = `Перейти на текущую сцену Foundry «${name}»`;
@@ -311,18 +326,22 @@ export function createMapUI(host) {
       </div>
       ${scenes.length > 6 ? `<div class="vm-scene-pop-search"><input type="text" data-sp-filter placeholder="Поиск сцены…" autocomplete="off"></div>` : ""}
       <div class="vm-scene-pop-list" data-sp-list>
-        ${scenes.length ? scenes.map(s => `
-          <div class="vm-scene-row${s.id === curId ? " is-view" : ""}${s.active ? " is-active" : ""}" data-sp-name="${escHtml(s.name.toLowerCase())}">
-            <button type="button" class="vm-scene-go" data-sp-view="${escHtml(s.id)}" title="Открыть сцену «${escHtml(s.name)}» и свернуть карту">
-              <span class="vm-scene-thumb">${s.thumb ? `<img src="${escHtml(s.thumb)}" alt="">` : `<i class="fa-solid fa-chess-board"></i>`}</span>
+        ${scenes.length ? scenes.map(s => {
+          const sName = getSceneDisplayName(s);
+          const showThumb = !!s.thumb && (gm || s.active || !!s.testUserPermission?.(game.user, "OBSERVER"));
+          return `
+          <div class="vm-scene-row${s.id === curId ? " is-view" : ""}${s.active ? " is-active" : ""}" data-sp-name="${escHtml(sName.toLowerCase())}">
+            <button type="button" class="vm-scene-go" data-sp-view="${escHtml(s.id)}" title="Открыть сцену «${escHtml(sName)}» и свернуть карту">
+              <span class="vm-scene-thumb">${showThumb ? `<img src="${escHtml(s.thumb)}" alt="">` : `<i class="fa-solid fa-chess-board"></i>`}</span>
               <span class="vm-scene-meta">
-                <b>${escHtml(s.name)}</b>
+                <b>${escHtml(sName)}</b>
                 <small>${s.active ? "Активная сцена отряда" : (s.id === curId ? "Открыта сейчас" : "Нажмите для перехода")}</small>
               </span>
             </button>
             ${gm && !s.active ? `<button type="button" class="vm-btn icon-only vm-btn-xs gold" data-sp-act="${escHtml(s.id)}" title="Активировать сцену для всех игроков и свернуть карту"><i class="fa-solid fa-people-arrows"></i></button>` : ""}
           </div>
-        `).join("") : `<div style="padding:10px;color:var(--vm-dim);font-size:12px">Нет доступных сцен.</div>`}
+        `;
+        }).join("") : `<div style="padding:10px;color:var(--vm-dim);font-size:12px">Нет доступных сцен.</div>`}
       </div>
     `;
 
@@ -347,6 +366,7 @@ export function createMapUI(host) {
     for (const btn of scenePopEl.querySelectorAll("[data-sp-view]")) {
       btn.onclick = async () => {
         const sc = game.scenes.get(btn.dataset.spView);
+        if (!canUserSeeScene(sc)) return;
         scenePopEl.classList.remove("show");
         host.closeCurtain();
         if (sc && canvas?.scene?.id !== sc.id) await sc.view();
@@ -411,7 +431,7 @@ export function createMapUI(host) {
             <div class="vm-scene-switch-bar">
               <button type="button" class="vm-btn gold vm-scene-jump-btn" data-vm-to-scene title="Перейти напрямую на текущую сцену Foundry">
                 <i class="fa-solid fa-chess-board"></i>
-                <span class="vm-scene-jump-txt"><small>На сцену</small><b data-vm-scene-lbl>${escHtml(getCurrentScene()?.name || "Сцена")}</b></span>
+                <span class="vm-scene-jump-txt"><small>На сцену</small><b data-vm-scene-lbl>${escHtml(getSceneDisplayName(getCurrentScene()))}</b></span>
               </button>
               <button type="button" class="vm-btn vm-scene-list-btn" data-vm-scenes-pick title="Выбрать любую сцену Foundry для прямого перехода">
                 <i class="fa-solid fa-map"></i><span>Сцены</span><i class="fa-solid fa-caret-down" style="font-size:10px"></i>

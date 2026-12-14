@@ -589,6 +589,7 @@ export function buildPublicApi(host) {
       return rt.flyTo(lng, lat, zoom, opts);
     },
     registerMapPreset: spec => host.registerMapPreset(spec),
+    hasPreset: mapId => !!host.hasPreset?.(mapId),
     setActiveMap: async mapId => {
       const rt = await host.ensureRuntime();
       return rt.setActiveMap(mapId);
@@ -717,7 +718,13 @@ export function buildPublicApi(host) {
     undo: () => host.getRuntime()?.runMapUndo?.() ?? Promise.resolve(false),
     redo: () => host.getRuntime()?.runMapRedo?.() ?? Promise.resolve(false),
     getHistory: () => getHistoryState(host.getMapId()),
-    exportState: (mapId = host.getMapId()) => exportCampaignState(mapId),
+    exportState: (mapId = host.getMapId()) => {
+      if (!game.user?.isGM) {
+        ui.notifications?.warn?.("Недостаточно прав: экспорт состояния карты доступен только ведущему.");
+        return null;
+      }
+      return exportCampaignState(mapId);
+    },
     importState: (payload, mapId = host.getMapId()) => importCampaignState(payload, mapId),
     getTileStreamStats: () => host.getRuntime()?.getTileStreamStats?.() ?? null,
     elevation: {

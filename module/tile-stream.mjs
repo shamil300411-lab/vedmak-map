@@ -462,10 +462,18 @@ async function paintTileInWorker(pool, mapId, { z, tx, ty, isOverZoom9, groundBm
       sig,
       aborted: false
     });
-    slot.w.postMessage(
-      { cmd: "paint", jobId, z, tx, ty, isOverZoom9, groundBmp, hitEdits },
-      [groundBmp]
-    );
+    try {
+      slot.w.postMessage(
+        { cmd: "paint", jobId, z, tx, ty, isOverZoom9, groundBmp, hitEdits },
+        [groundBmp]
+      );
+    } catch (err) {
+      slot.pending.delete(jobId);
+      slot.inFlight = Math.max(0, slot.inFlight - 1);
+      sig?.removeEventListener("abort", onAbort);
+      groundBmp.close?.();
+      reject(err);
+    }
   });
 }
 
@@ -920,6 +928,15 @@ export function bindGroundMap(map, mapId = DEFAULT_MAP_ID) {
   groundLastSig = groundClearSignature(mapId);
 }
 
+/** Освобождает ссылку на уничтоженный экземпляр MapLibre и сбрасывает отложенный таймер обновления земли. */
+export function unbindGroundMap(map) {
+  if (groundTimer) { clearTimeout(groundTimer); groundTimer = 0; }
+  if (!map || groundActiveMap === map) {
+    groundActiveMap = null;
+    clearGroundRenderedCache();
+  }
+}
+
 /** Обновляет тайлы земли (живописные реки, дороги, гати и вырубки леса), когда реально изменилось состояние! */
 export function refreshGroundForestClearing(map = groundActiveMap, mapId = groundActiveMapId, immediate = false) {
   const m = map ?? groundActiveMap;
@@ -927,6 +944,7 @@ export function refreshGroundForestClearing(map = groundActiveMap, mapId = groun
   if (!m) return;
   const run = () => {
     groundTimer = 0;
+    if (!m.style) return;
     const src = m.getSource?.("vm-tiles");
     if (!src?.setTiles) return;
     const sig = groundClearSignature(groundActiveMapId);
@@ -1068,16 +1086,14 @@ function loadFallbackRenderers() {
 }
 
 async function paintTileMainThreadFallback(groundBmp, localKey, z, x, y, isOverZoom9, hitEdits, sig) {
-  const mods = await loadFallbackRenderers();
-  if (sig?.aborted) {
-    groundBmp.close?.();
-    throw new DOMException("Aborted", "AbortError");
-  }
-  const { hitRivers, hitRoads, hitPlaces, hitBridges, tileBounds } = mods.collectTileHydroAndRoads(z, x, y, groundActiveMapId);
-  const hasPaint = hitRivers.length > 0 || hitRoads.length > 0 || hitPlaces.length > 0 || hitBridges.length > 0;
-  if (isOverZoom9 && !mods.hasDetailTexture()) await mods.loadDetailTexture();
   let cv;
   try {
+    const mods = await loadFallbackRenderers();
+    if (sig?.aborted) throw new DOMException("Aborted", "AbortError");
+    const { hitRivers, hitRoads, hitPlaces, hitBridges, tileBounds } = mods.collectTileHydroAndRoads(z, x, y, groundActiveMapId);
+    const hasPaint = hitRivers.length > 0 || hitRoads.length > 0 || hitPlaces.length > 0 || hitBridges.length > 0;
+    if (isOverZoom9 && !mods.hasDetailTexture()) await mods.loadDetailTexture();
+    if (sig?.aborted) throw new DOMException("Aborted", "AbortError");
     cv = await scheduleGroundPaint(sig, () => {
       let srcSurface = groundBmp;
       let quadCv = null;
@@ -1405,7 +1421,7 @@ export function attachViewportTilePrefetcher(map) {
   }
 
   function queueLookAhead({ moving = false } = {}) {
-    if (!active || document.hidden) return;
+    if (!active || !map?.style || document.hidden) return;
     if (moving && zoomVel > 0.14) return;
     const b = map.getBounds?.();
     if (!b) return;
@@ -1450,9 +1466,10 @@ export function attachViewportTilePrefetcher(map) {
     }, 65);
   };
 
+  const onIdle = () => queueLookAhead({ moving: false });
   map.on("move", onMove);
   map.on("moveend", onMoveEnd);
-  map.once("idle", () => queueLookAhead({ moving: false }));
+  map.once("idle", onIdle);
 
   return () => {
     active = false;
@@ -1460,6 +1477,7 @@ export function attachViewportTilePrefetcher(map) {
     clearTimeout(idleTimer);
     map.off("move", onMove);
     map.off("moveend", onMoveEnd);
+    map.off("idle", onIdle);
   };
 }
 
@@ -1529,6 +1547,7 @@ export function registerContinentReliefProtocol(lib) {
     if (sig?.aborted) throw new DOMException("Aborted", "AbortError");
 
     const bmp = await renderReliefTileInWorker(pool, { z, tx: x, ty: y, mode: 0, sig });
+    if (sig?.aborted) { bmp?.close?.(); throw new DOMException("Aborted", "AbortError"); }
     if (!bmp) return { data: new ArrayBuffer(0) };
     return { data: bmp };
   });
@@ -1557,6 +1576,7 @@ export function registerContinentDemProtocol(lib) {
     await waitForAnyWasmWorker(pool, sig, 1500);
     if (sig?.aborted) throw new DOMException("Aborted", "AbortError");
     const bmp = await renderReliefTileInWorker(pool, { z, tx: x, ty: y, sig, cmd: "dem" });
+    if (sig?.aborted) { bmp?.close?.(); throw new DOMException("Aborted", "AbortError"); }
     if (!bmp) throw new Error(`continentdem ${z}/${x}/${y}: empty`);
     return { data: bmp };
   });

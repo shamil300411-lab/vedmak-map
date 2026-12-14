@@ -14,7 +14,7 @@ import {
   onHistoryChange, undoLastMapChange, redoLastMapChange,
   setPlannedRoute, clearPlannedRoute
 } from "./store.mjs";
-import { loadPlacesAssets, syncPlacesNightLights, getAllVisiblePlaces } from "./places.mjs";
+import { loadPlacesAssets, syncPlacesNightLights, getAllVisiblePlaces, unbindPlacesMap } from "./places.mjs";
 import { loadRealmsAssets, getCanonicalRealms, getEffectiveRealm, createRealmDrawer, createEdgeDrawer, createGeometryEditor } from "./realms.mjs";
 import { loadRoadsAssets, getRoadGroupById, createRoadDrawer } from "./roads.mjs";
 import { loadRiversAssets, getVisibleRivers, createRiverDrawer } from "./rivers.mjs";
@@ -29,7 +29,7 @@ import { registerKingdomHooks, clearKingdomMarkers } from "./kingdom.mjs";
 import { applyAtmosphere } from "./atmosphere.mjs";
 import { createInspector } from "./inspector.mjs";
 import {
-  registerContinentForestProtocol, createForestBrushController, triggerForestAssetsPreload
+  registerContinentForestProtocol, createForestBrushController, triggerForestAssetsPreload, unbindForestMap
 } from "./forest-layer.mjs";
 import { createWeatherFxController } from "./weather-fx.mjs";
 import { createSketchController } from "./sketches.mjs";
@@ -38,7 +38,8 @@ import { setFogBounds, isPointFoggedForUser } from "./fog.mjs";
 import { rollRoadEncounter } from "./encounters.mjs";
 import {
   registerContinentGroundProtocol, registerContinentReliefProtocol, registerContinentDemProtocol,
-  hydrateStartTilesPack, attachViewportTilePrefetcher, prewarmTerrainWorkers, getTileStreamStats
+  hydrateStartTilesPack, attachViewportTilePrefetcher, prewarmTerrainWorkers, getTileStreamStats,
+  unbindGroundMap
 } from "./tile-stream.mjs";
 import {
   initElevationEngine, isElevationReady, sampleElevation, analyzeRouteElevation
@@ -90,6 +91,8 @@ export function createMapRuntime({ syncHandleVisibility, pendingPresets = [] } =
   let overviewActive = false;
   let overviewWatched = null;
   let mapAbort = null;
+  let initPromise = null;
+  let initEpoch = 0;
 
   function updateMapHeaderFromPreset(preset) {
     const { curtainEl } = mapUI.getDom();
@@ -101,6 +104,8 @@ export function createMapRuntime({ syncHandleVisibility, pendingPresets = [] } =
   }
 
   function teardownMapInstance() {
+    initEpoch++;
+    initPromise = null;
     mapAbort?.abort?.();
     mapAbort = null;
     if (detachTilePrefetcher) { detachTilePrefetcher(); detachTilePrefetcher = null; }
@@ -123,11 +128,15 @@ export function createMapRuntime({ syncHandleVisibility, pendingPresets = [] } =
     overviewActive = false;
     overviewWatched = null;
     if (dprResizeTimer) { clearTimeout(dprResizeTimer); dprResizeTimer = 0; }
-    if (map) {
-      map.remove();
-      map = null;
-    }
+    const oldMap = map;
+    map = null;
     mapReady = false;
+    unbindGroundMap(oldMap);
+    unbindForestMap(oldMap);
+    unbindPlacesMap(oldMap);
+    if (oldMap) {
+      oldMap.remove();
+    }
   }
 
   async function ensureCloudShadows(m) {
@@ -397,259 +406,270 @@ export function createMapRuntime({ syncHandleVisibility, pendingPresets = [] } =
       map.resize();
       return;
     }
-    const { curtainEl, stageEl, mapHostEl, loadingPillEl } = mapUI.getDom();
-    loadingPillEl?.classList.add("show");
-    // Параллельно прогреваем Web Workers покраски, данные, глифы, стартовый пакет тайлов и MapLibre!
-    const dataReady = ensureAssetsLoading();
-    if (activeMapId === DEFAULT_MAP_ID) {
-      prewarmTerrainWorkers();
-      hydrateStartTilesPack().catch(() => {});
-    }
-    loadGlyphPack().catch(() => {});
-    try {
-      await ensureMapLibreLoaded();
-    } catch (err) {
-      console.error("vedmak-map | MapLibre load failed:", err);
-    }
-    if (!window.maplibregl) {
-      loadingPillEl?.classList.remove("show");
-      ui.notifications?.error?.("vedmak-map: библиотека MapLibre GL не загружена.");
-      return;
-    }
-
-    window.maplibregl.setMaxParallelImageRequests?.(32);
-    registerGlyphProtocol(window.maplibregl);
-    registerContinentGroundProtocol(window.maplibregl);
-    registerContinentReliefProtocol(window.maplibregl);
-    registerContinentDemProtocol(window.maplibregl);
-    registerContinentForestProtocol(window.maplibregl);
-    const preset = activePreset();
-    updateMapHeaderFromPreset(preset);
-    mapAbort?.abort?.();
-    mapAbort = new AbortController();
-    const { signal } = mapAbort;
-    if (preset.id !== DEFAULT_MAP_ID && preset.bounds) setFogBounds(preset.id, preset.bounds);
-    const ctx = {
-      mapId: () => activeMapId,
-      signal,
-      isOpen: () => isOpen,
-      getMap: () => map,
-      getMode: () => mode,
-      setMode: m => setMode(m),
-      editGeometry: spec => {
-        if (!geomEditor) return;
-        inspector?.close();
-        mode = "edit-geom";
-        geomEditor.start(spec);
-        mapUI.updateModeBanner();
-      },
-      branchRoad: (originCoord, parentRoad) => {
-        if (!roadDrawer) return;
-        setMode("draw-road");
-        roadDrawer.startBranch(originCoord, parentRoad);
-        mapUI.updateModeBanner();
-      },
-      extendRoad: (parentRoad, fromStart = false) => {
-        if (!roadDrawer) return;
-        setMode("draw-road");
-        roadDrawer.startExtend(parentRoad, fromStart);
-        mapUI.updateModeBanner();
-      },
-      branchRiver: (originCoord, parentRiver) => {
-        if (!riverDrawer) return;
-        setMode("draw-river");
-        riverDrawer.startBranch(originCoord, parentRiver);
-        mapUI.updateModeBanner();
-      },
-      extendRiver: (parentRiver, fromStart = false) => {
-        if (!riverDrawer) return;
-        setMode("draw-river");
-        riverDrawer.startExtend(parentRiver, fromStart);
-        mapUI.updateModeBanner();
-      },
-      scaleUnit: () => activePreset().scaleUnit || "km",
-      closeCurtain: () => closeCurtain(),
-      showToast: (msg, icon) => mapUI.showMapToast(msg, icon),
-      captureSnapshot: opts => captureSnapshot(opts),
-      openEncounter: (enc, opts) => inspector?.openEncounterModal?.(enc, opts),
-      ruler: null,
-      onSelectToken: tok => inspector?.showToken(tok),
-      onRequestGroup: ids => inspector?.openCreateGroupModal(ids),
-      onRulerToggled: on => {
-        curtainEl?.querySelector("[data-act-ruler]")?.classList.toggle("active", on);
-        curtainEl?.querySelector("[data-act-ruler-mini]")?.classList.toggle("active", on);
+    if (initPromise) return initPromise;
+    const epoch = ++initEpoch;
+    const run = (async () => {
+      const { curtainEl, stageEl, mapHostEl, loadingPillEl } = mapUI.getDom();
+      loadingPillEl?.classList.add("show");
+      // Параллельно прогреваем Web Workers покраски, данные, глифы, стартовый пакет тайлов и MapLibre!
+      const dataReady = ensureAssetsLoading();
+      if (activeMapId === DEFAULT_MAP_ID) {
+        prewarmTerrainWorkers();
+        hydrateStartTilesPack().catch(() => {});
       }
-    };
-
-    map = new window.maplibregl.Map({
-      container: mapHostEl,
-      style: buildMapStyle(preset),
-      center: preset.center,
-      zoom: preset.zoom,
-      minZoom: preset.minZoom,
-      maxZoom: preset.maxZoom,
-      maxBounds: preset.maxBounds,
-      maxPitch: 72,
-      boxZoom: false,
-      pixelRatio: computeMapPixelRatio(),
-      maxCanvasSize: [5120, 2880],
-      anisotropicFilterPitch: 0,
-      canvasContextAttributes: { antialias: true, powerPreference: "high-performance" },
-      fadeDuration: 0,
-      maxTileCacheSize: 80,
-      maxTileCacheZoomLevels: 3,
-      refreshExpiredTiles: false,
-      cancelPendingTileRequestsWhileZooming: true,
-      attributionControl: false
-    });
-    map._vmMapId = preset.id;
-    map._vmPresetBounds = preset.bounds;
-    ctx.getMap = () => map;
-    if (detachTilePrefetcher) { detachTilePrefetcher(); detachTilePrefetcher = null; }
-    if (preset.id === DEFAULT_MAP_ID) detachTilePrefetcher = attachViewportTilePrefetcher(map);
-
-    window.addEventListener("resize", () => {
-      if (!map) return;
-      clearTimeout(dprResizeTimer);
-      dprResizeTimer = setTimeout(() => {
-        if (!map) return;
-        const want = computeMapPixelRatio();
-        if (Math.abs((map.getPixelRatio?.() ?? 1) - want) > 0.01) map.setPixelRatio(want);
-        else if (isOpen) map.resize();
-      }, 120);
-    }, { signal });
-
-    map.addControl(new window.maplibregl.NavigationControl({ showCompass: true, showZoom: true }), "bottom-right");
-
-    const insEl = curtainEl.querySelector("[data-vm-inspector]");
-    const modEl = curtainEl.querySelector("[data-vm-modal]");
-    inspector = createInspector(insEl, modEl, ctx);
-    inspector.showWarZone = wz => import("./inspector-events.mjs").then(m => m.showWarZoneStandalone(insEl, modEl, ctx, inspector, wz));
-    inspector.openWarZoneModal = opts => import("./inspector-events.mjs").then(m => m.openWarZoneModalStandalone(insEl, modEl, ctx, inspector, opts));
-    ruler = createRulerController(map, curtainEl.querySelector("[data-vm-ruler-card]"), ctx);
-    ctx.ruler = ruler;
-
-    realmDrawer = createRealmDrawer(map, coords => inspector.openCustomRealmModal({ coords }));
-    edgeDrawer = createEdgeDrawer(map, coords => inspector.openCustomEdgeModal({ coords }));
-    geomEditor = createGeometryEditor(map, () => mapUI.updateModeBanner());
-    roadDrawer = createRoadDrawer(map, async (coords, meta) => {
-      if (meta?.mode === "extend" && meta.parentRoad) {
-        const parent = meta.parentRoad;
-        const base = (parent.rawCoords || parent.coords || []).map(p => [Number(p[0]), Number(p[1])]);
-        const ext = coords.slice(1);
-        const merged = meta.fromStart ? [...ext.reverse(), ...base] : [...base, ...ext];
-        const baseId = parent.baseId || parent.id;
-        if (parent.custom) await upsertCustomRoad({ ...parent, id: baseId, coords: merged }, activeMapId);
-        else await patchRoadOverride(baseId, { coords: merged }, activeMapId);
-        const fresh = getRoadGroupById(baseId, activeMapId);
-        if (fresh) inspector.showRoad(fresh);
-        mapUI.showMapToast(`Маршрут «${parent.ru}» продлён`, "fa-route");
+      loadGlyphPack().catch(() => {});
+      try {
+        await ensureMapLibreLoaded();
+      } catch (err) {
+        console.error("vedmak-map | MapLibre load failed:", err);
+      }
+      if (epoch !== initEpoch || map) return;
+      if (!window.maplibregl) {
+        loadingPillEl?.classList.remove("show");
+        ui.notifications?.error?.("vedmak-map: библиотека MapLibre GL не загружена.");
         return;
       }
-      inspector.openCustomRoadModal({
-        coords,
-        presetKind: meta?.presetKind || null,
-        suggestedName: meta?.suggestedName || ""
-      });
-    }, () => activeMapId);
 
-    riverDrawer = createRiverDrawer(map, async (coords, meta) => {
-      if (meta?.mode === "extend" && meta.parentRiver) {
-        const parent = meta.parentRiver;
-        const base = (parent.rawCoords || parent.coords || []).map(p => [Number(p[0]), Number(p[1])]);
-        const ext = coords.slice(1);
-        const merged = meta.fromStart ? [...ext.reverse(), ...base] : [...base, ...ext];
-        if (parent.custom) await upsertCustomRiver({ ...parent, coords: merged }, activeMapId);
-        else await patchRiverOverride(parent.id, { coords: merged }, activeMapId);
-        const fresh = getVisibleRivers(activeMapId).find(x => x.id === parent.id);
-        if (fresh) inspector.showRiver(fresh);
-        mapUI.showMapToast(`Русло реки «${parent.ru}» продлено`, "fa-water");
-        return;
-      }
-      inspector.openCustomRiverModal({
-        coords,
-        presetKind: meta?.presetKind || null,
-        presetColor: meta?.presetColor || null,
-        suggestedName: meta?.suggestedName || ""
-      });
-    }, () => activeMapId);
-    forestBrush = createForestBrushController(map, stageEl, ctx);
-    sketchCtl = createSketchController(map, stageEl, ctx);
-    liveCursors = createLiveCursorsController(map, stageEl, ctx);
-    weatherFx = createWeatherFxController(map, stageEl, ctx);
-    const pingCtl = bindMapPinging(stageEl, map, host);
-    wasRecentPingFn = pingCtl.wasRecentPing;
-    ctx.wasRecentPing = pingCtl.wasRecentPing;
-    bindHoverTooltips(map, host);
-    bindContextMenu(map, host);
-
-    const scaleLineEl = curtainEl?.querySelector("[data-vm-scale-line]");
-    const scaleKmEl = curtainEl?.querySelector("[data-vm-scale-km]");
-    const scaleDaysEl = curtainEl?.querySelector("[data-vm-scale-days]");
-    const hudCoordsEl = curtainEl?.querySelector("[data-vm-hud-coords]");
-    const hudZoomEl = curtainEl?.querySelector("[data-vm-hud-zoom]");
-    const compassSvgEl = curtainEl?.querySelector("[data-vm-compass] svg");
-    let scaleRaf = 0;
-    let lastScaleKey = "";
-    let lastBearing = NaN;
-    let lastHudTs = 0;
-
-    function applyTravelScaleBarNow() {
-      scaleRaf = 0;
-      if (!map) return;
-      const bearing = map.getBearing();
-      if (compassSvgEl && Math.abs(bearing - lastBearing) > 0.05) {
-        lastBearing = bearing;
-        compassSvgEl.style.transform = `rotate(${-bearing.toFixed(1)}deg)`;
-      }
-      const c = map.getCenter();
-      const p1 = map.project(c);
-      const ll2 = map.unproject([p1.x + 110, p1.y]);
-      const rawKm = Math.max(1, haversineKm([c.lng, c.lat], [ll2.lng, ll2.lat]));
-      const steps = [1, 2, 3, 5, 10, 15, 20, 25, 50, 100, 200, 300, 500, 1000];
-      const niceKm = steps.reduce((best, s) => (Math.abs(s - rawKm) < Math.abs(best - rawKm) ? s : best), 100);
-      const px = Math.max(44, Math.min(160, Math.round((niceKm / rawKm) * 110)));
-      const walkTxt = niceKm < 15
-        ? ` · ~${Math.max(1, Math.round(niceKm / 3.75))} ч. пешком`
-        : ` · ~${(niceKm / 30).toFixed(niceKm < 30 ? 1 : 0)} дн. пешком`;
-      const key = `${px}:${niceKm}:${walkTxt}`;
-      if (key !== lastScaleKey) {
-        lastScaleKey = key;
-        if (scaleLineEl) scaleLineEl.style.width = `${px}px`;
-        if (scaleKmEl) scaleKmEl.textContent = `${niceKm} км`;
-        if (scaleDaysEl) scaleDaysEl.textContent = walkTxt;
-      }
-      const zStr = map.getZoom().toFixed(2);
-      if (hudZoomEl && hudZoomEl.textContent !== ` · зум ${zStr}`) {
-        if (hudCoordsEl && hudCoordsEl.textContent === "Загрузка карты…") {
-          hudCoordsEl.textContent = formatLngLat(c.lng, c.lat);
+      window.maplibregl.setMaxParallelImageRequests?.(32);
+      registerGlyphProtocol(window.maplibregl);
+      registerContinentGroundProtocol(window.maplibregl);
+      registerContinentReliefProtocol(window.maplibregl);
+      registerContinentDemProtocol(window.maplibregl);
+      registerContinentForestProtocol(window.maplibregl);
+      const preset = activePreset();
+      updateMapHeaderFromPreset(preset);
+      mapAbort?.abort?.();
+      mapAbort = new AbortController();
+      const { signal } = mapAbort;
+      if (preset.id !== DEFAULT_MAP_ID && preset.bounds) setFogBounds(preset.id, preset.bounds);
+      const ctx = {
+        mapId: () => activeMapId,
+        signal,
+        isOpen: () => isOpen,
+        getMap: () => map,
+        getMode: () => mode,
+        setMode: m => setMode(m),
+        editGeometry: spec => {
+          if (!geomEditor) return;
+          inspector?.close();
+          mode = "edit-geom";
+          geomEditor.start(spec);
+          mapUI.updateModeBanner();
+        },
+        branchRoad: (originCoord, parentRoad) => {
+          if (!roadDrawer) return;
+          setMode("draw-road");
+          roadDrawer.startBranch(originCoord, parentRoad);
+          mapUI.updateModeBanner();
+        },
+        extendRoad: (parentRoad, fromStart = false) => {
+          if (!roadDrawer) return;
+          setMode("draw-road");
+          roadDrawer.startExtend(parentRoad, fromStart);
+          mapUI.updateModeBanner();
+        },
+        branchRiver: (originCoord, parentRiver) => {
+          if (!riverDrawer) return;
+          setMode("draw-river");
+          riverDrawer.startBranch(originCoord, parentRiver);
+          mapUI.updateModeBanner();
+        },
+        extendRiver: (parentRiver, fromStart = false) => {
+          if (!riverDrawer) return;
+          setMode("draw-river");
+          riverDrawer.startExtend(parentRiver, fromStart);
+          mapUI.updateModeBanner();
+        },
+        scaleUnit: () => activePreset().scaleUnit || "km",
+        closeCurtain: () => closeCurtain(),
+        showToast: (msg, icon) => mapUI.showMapToast(msg, icon),
+        captureSnapshot: opts => captureSnapshot(opts),
+        openEncounter: (enc, opts) => inspector?.openEncounterModal?.(enc, opts),
+        ruler: null,
+        onSelectToken: tok => inspector?.showToken(tok),
+        onRequestGroup: ids => inspector?.openCreateGroupModal(ids),
+        onRulerToggled: on => {
+          curtainEl?.querySelector("[data-act-ruler]")?.classList.toggle("active", on);
+          curtainEl?.querySelector("[data-act-ruler-mini]")?.classList.toggle("active", on);
         }
-        hudZoomEl.textContent = ` · зум ${zStr}`;
+      };
+
+      map = new window.maplibregl.Map({
+        container: mapHostEl,
+        style: buildMapStyle(preset),
+        center: preset.center,
+        zoom: preset.zoom,
+        minZoom: preset.minZoom,
+        maxZoom: preset.maxZoom,
+        maxBounds: preset.maxBounds,
+        maxPitch: 72,
+        boxZoom: false,
+        pixelRatio: computeMapPixelRatio(),
+        maxCanvasSize: [5120, 2880],
+        anisotropicFilterPitch: 0,
+        canvasContextAttributes: { antialias: true, powerPreference: "high-performance" },
+        fadeDuration: 0,
+        maxTileCacheSize: 80,
+        maxTileCacheZoomLevels: 3,
+        refreshExpiredTiles: false,
+        cancelPendingTileRequestsWhileZooming: true,
+        attributionControl: false
+      });
+      map._vmMapId = preset.id;
+      map._vmPresetBounds = preset.bounds;
+      ctx.getMap = () => map;
+      if (detachTilePrefetcher) { detachTilePrefetcher(); detachTilePrefetcher = null; }
+      if (preset.id === DEFAULT_MAP_ID) detachTilePrefetcher = attachViewportTilePrefetcher(map);
+
+      window.addEventListener("resize", () => {
+        if (!map) return;
+        clearTimeout(dprResizeTimer);
+        dprResizeTimer = setTimeout(() => {
+          if (!map) return;
+          const want = computeMapPixelRatio();
+          if (Math.abs((map.getPixelRatio?.() ?? 1) - want) > 0.01) map.setPixelRatio(want);
+          else if (isOpen) map.resize();
+        }, 120);
+      }, { signal });
+
+      map.addControl(new window.maplibregl.NavigationControl({ showCompass: true, showZoom: true }), "bottom-right");
+
+      const insEl = curtainEl.querySelector("[data-vm-inspector]");
+      const modEl = curtainEl.querySelector("[data-vm-modal]");
+      inspector = createInspector(insEl, modEl, ctx);
+      inspector.showWarZone = wz => import("./inspector-events.mjs").then(m => m.showWarZoneStandalone(insEl, modEl, ctx, inspector, wz));
+      inspector.openWarZoneModal = opts => import("./inspector-events.mjs").then(m => m.openWarZoneModalStandalone(insEl, modEl, ctx, inspector, opts));
+      ruler = createRulerController(map, curtainEl.querySelector("[data-vm-ruler-card]"), ctx);
+      ctx.ruler = ruler;
+
+      realmDrawer = createRealmDrawer(map, coords => inspector.openCustomRealmModal({ coords }));
+      edgeDrawer = createEdgeDrawer(map, coords => inspector.openCustomEdgeModal({ coords }));
+      geomEditor = createGeometryEditor(map, () => mapUI.updateModeBanner());
+      roadDrawer = createRoadDrawer(map, async (coords, meta) => {
+        if (meta?.mode === "extend" && meta.parentRoad) {
+          const parent = meta.parentRoad;
+          const base = (parent.rawCoords || parent.coords || []).map(p => [Number(p[0]), Number(p[1])]);
+          const ext = coords.slice(1);
+          const merged = meta.fromStart ? [...ext.reverse(), ...base] : [...base, ...ext];
+          const baseId = parent.baseId || parent.id;
+          if (parent.custom) await upsertCustomRoad({ ...parent, id: baseId, coords: merged }, activeMapId);
+          else await patchRoadOverride(baseId, { coords: merged }, activeMapId);
+          const fresh = getRoadGroupById(baseId, activeMapId);
+          if (fresh) inspector.showRoad(fresh);
+          mapUI.showMapToast(`Маршрут «${parent.ru}» продлён`, "fa-route");
+          return;
+        }
+        inspector.openCustomRoadModal({
+          coords,
+          presetKind: meta?.presetKind || null,
+          suggestedName: meta?.suggestedName || ""
+        });
+      }, () => activeMapId);
+
+      riverDrawer = createRiverDrawer(map, async (coords, meta) => {
+        if (meta?.mode === "extend" && meta.parentRiver) {
+          const parent = meta.parentRiver;
+          const base = (parent.rawCoords || parent.coords || []).map(p => [Number(p[0]), Number(p[1])]);
+          const ext = coords.slice(1);
+          const merged = meta.fromStart ? [...ext.reverse(), ...base] : [...base, ...ext];
+          if (parent.custom) await upsertCustomRiver({ ...parent, coords: merged }, activeMapId);
+          else await patchRiverOverride(parent.id, { coords: merged }, activeMapId);
+          const fresh = getVisibleRivers(activeMapId).find(x => x.id === parent.id);
+          if (fresh) inspector.showRiver(fresh);
+          mapUI.showMapToast(`Русло реки «${parent.ru}» продлено`, "fa-water");
+          return;
+        }
+        inspector.openCustomRiverModal({
+          coords,
+          presetKind: meta?.presetKind || null,
+          presetColor: meta?.presetColor || null,
+          suggestedName: meta?.suggestedName || ""
+        });
+      }, () => activeMapId);
+      forestBrush = createForestBrushController(map, stageEl, ctx);
+      sketchCtl = createSketchController(map, stageEl, ctx);
+      liveCursors = createLiveCursorsController(map, stageEl, ctx);
+      weatherFx = createWeatherFxController(map, stageEl, ctx);
+      const pingCtl = bindMapPinging(stageEl, map, host);
+      wasRecentPingFn = pingCtl.wasRecentPing;
+      ctx.wasRecentPing = pingCtl.wasRecentPing;
+      bindHoverTooltips(map, host);
+      bindContextMenu(map, host);
+
+      const scaleLineEl = curtainEl?.querySelector("[data-vm-scale-line]");
+      const scaleKmEl = curtainEl?.querySelector("[data-vm-scale-km]");
+      const scaleDaysEl = curtainEl?.querySelector("[data-vm-scale-days]");
+      const hudCoordsEl = curtainEl?.querySelector("[data-vm-hud-coords]");
+      const hudZoomEl = curtainEl?.querySelector("[data-vm-hud-zoom]");
+      const compassSvgEl = curtainEl?.querySelector("[data-vm-compass] svg");
+      let scaleRaf = 0;
+      let lastScaleKey = "";
+      let lastBearing = NaN;
+      let lastHudTs = 0;
+
+      function applyTravelScaleBarNow() {
+        scaleRaf = 0;
+        if (!map) return;
+        const bearing = map.getBearing();
+        if (compassSvgEl && Math.abs(bearing - lastBearing) > 0.05) {
+          lastBearing = bearing;
+          compassSvgEl.style.transform = `rotate(${-bearing.toFixed(1)}deg)`;
+        }
+        const c = map.getCenter();
+        const p1 = map.project(c);
+        const ll2 = map.unproject([p1.x + 110, p1.y]);
+        const rawKm = Math.max(1, haversineKm([c.lng, c.lat], [ll2.lng, ll2.lat]));
+        const steps = [1, 2, 3, 5, 10, 15, 20, 25, 50, 100, 200, 300, 500, 1000];
+        const niceKm = steps.reduce((best, s) => (Math.abs(s - rawKm) < Math.abs(best - rawKm) ? s : best), 100);
+        const px = Math.max(44, Math.min(160, Math.round((niceKm / rawKm) * 110)));
+        const walkTxt = niceKm < 15
+          ? ` · ~${Math.max(1, Math.round(niceKm / 3.75))} ч. пешком`
+          : ` · ~${(niceKm / 30).toFixed(niceKm < 30 ? 1 : 0)} дн. пешком`;
+        const key = `${px}:${niceKm}:${walkTxt}`;
+        if (key !== lastScaleKey) {
+          lastScaleKey = key;
+          if (scaleLineEl) scaleLineEl.style.width = `${px}px`;
+          if (scaleKmEl) scaleKmEl.textContent = `${niceKm} км`;
+          if (scaleDaysEl) scaleDaysEl.textContent = walkTxt;
+        }
+        const zStr = map.getZoom().toFixed(2);
+        if (hudZoomEl && hudZoomEl.textContent !== ` · зум ${zStr}`) {
+          if (hudCoordsEl && hudCoordsEl.textContent === "Загрузка карты…") {
+            hudCoordsEl.textContent = formatLngLat(c.lng, c.lat);
+          }
+          hudZoomEl.textContent = ` · зум ${zStr}`;
+        }
       }
+
+      function updateTravelScaleBar() {
+        if (!scaleRaf) scaleRaf = requestAnimationFrame(applyTravelScaleBarNow);
+      }
+      signal.addEventListener("abort", () => {
+        if (scaleRaf) { cancelAnimationFrame(scaleRaf); scaleRaf = 0; }
+      }, { once: true });
+
+      map.once("style.load", () => layersMgr.mountMapLayers(map, preset, ctx, dataReady, updateTravelScaleBar));
+      map.on("move", updateTravelScaleBar);
+      map.on("mousemove", e => {
+        if (!hudCoordsEl || map.isMoving?.()) return;
+        const now = performance.now();
+        if (now - lastHudTs < 65) return;
+        lastHudTs = now;
+        const elev = activeMapId === DEFAULT_MAP_ID ? sampleElevation(e.lngLat.lng, e.lngLat.lat) : null;
+        hudCoordsEl.textContent = elev
+          ? `${formatLngLat(e.lngLat.lng, e.lngLat.lat)} · ${elev.formatted}`
+          : formatLngLat(e.lngLat.lng, e.lngLat.lat);
+        if (hudZoomEl) hudZoomEl.textContent = ` · зум ${map.getZoom().toFixed(2)}`;
+      });
+
+      bindMapClickHandler(map, host);
+    })();
+    initPromise = run;
+    try {
+      await run;
+    } finally {
+      if (initPromise === run) initPromise = null;
     }
-
-    function updateTravelScaleBar() {
-      if (!scaleRaf) scaleRaf = requestAnimationFrame(applyTravelScaleBarNow);
-    }
-    signal.addEventListener("abort", () => {
-      if (scaleRaf) { cancelAnimationFrame(scaleRaf); scaleRaf = 0; }
-    }, { once: true });
-
-    map.once("style.load", () => layersMgr.mountMapLayers(map, preset, ctx, dataReady, updateTravelScaleBar));
-    map.on("move", updateTravelScaleBar);
-    map.on("mousemove", e => {
-      if (!hudCoordsEl || map.isMoving?.()) return;
-      const now = performance.now();
-      if (now - lastHudTs < 65) return;
-      lastHudTs = now;
-      const elev = activeMapId === DEFAULT_MAP_ID ? sampleElevation(e.lngLat.lng, e.lngLat.lat) : null;
-      hudCoordsEl.textContent = elev
-        ? `${formatLngLat(e.lngLat.lng, e.lngLat.lat)} · ${elev.formatted}`
-        : formatLngLat(e.lngLat.lng, e.lngLat.lat);
-      if (hudZoomEl) hudZoomEl.textContent = ` · зум ${map.getZoom().toFixed(2)}`;
-    });
-
-    bindMapClickHandler(map, host);
   }
 
   async function handleSyncView(payload) {
@@ -681,6 +701,7 @@ export function createMapRuntime({ syncHandleVisibility, pendingPresets = [] } =
       }
     } catch { /* ignore */ }
     await initMapOnce();
+    if (!isOpen) return;
     if (mapReady) {
       // PERF-4: календарь менялся, пока карта была закрыта, — догоняем атмосферу один раз при открытии.
       if (calDirty) onCal();
@@ -871,6 +892,7 @@ export function createMapRuntime({ syncHandleVisibility, pendingPresets = [] } =
     getMapId: () => activeMapId,
     setActiveMap,
     registerMapPreset,
+    hasPreset: id => presets.has(String(id || "")),
     showWholeMap,
     setMode,
     runMapUndo,

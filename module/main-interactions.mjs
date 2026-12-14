@@ -422,7 +422,7 @@ export function bindContextMenu(m, host) {
         else if (act === "personal-pin") inspector?.openPlaceModal?.({ lng, lat, personal: true });
         else if (act === "encounter") {
           const { rollRoadEncounter } = await import("./encounters.mjs");
-          inspector?.openEncounterModal?.(rollRoadEncounter(lng, lat), {});
+          inspector?.openEncounterModal?.(rollRoadEncounter(lng, lat, { mapId: activeMapId }), { mapId: activeMapId });
         }
         else if (act === "ambush-scene") {
           const realmId = targetPlace?.realm || realm?.id || "";

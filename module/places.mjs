@@ -388,15 +388,17 @@ export function stampUrl(stampId, customImg = "") {
 }
 
 /** Загружает изображение в MapLibre с pixelRatio=2 через force-cache и фоновый createImageBitmap (0 ETag-задержек!). */
-async function loadImg(map, id, url, pixelRatio = 2) {
-  if (!map || map.hasImage(id)) return;
+async function loadImg(map, id, url, pixelRatio = 2, signal = null) {
+  if (!map || !map.style || signal?.aborted || map.hasImage(id)) return;
   try {
     if (typeof createImageBitmap === "function") {
-      const resp = await fetch(url, { cache: "force-cache" });
+      const resp = await fetch(url, { cache: "force-cache", ...(signal ? { signal } : {}) });
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const bmp = await createImageBitmap(await resp.blob());
+      const blob = await resp.blob();
+      if (signal?.aborted || !map.style) return;
+      const bmp = await createImageBitmap(blob);
       try {
-        if (!map.hasImage(id)) map.addImage(id, bmp, { pixelRatio });
+        if (!signal?.aborted && map.style && !map.hasImage(id)) map.addImage(id, bmp, { pixelRatio });
       } finally {
         bmp.close?.();
       }
@@ -409,8 +411,9 @@ async function loadImg(map, id, url, pixelRatio = 2) {
       el.onerror = reject;
       el.src = url;
     });
-    if (!map.hasImage(id)) map.addImage(id, img, { pixelRatio });
+    if (!signal?.aborted && map.style && !map.hasImage(id)) map.addImage(id, img, { pixelRatio });
   } catch (err) {
+    if (err?.name === "AbortError" || signal?.aborted || !map?.style) return;
     console.warn(`vedmak-map | stamp load failed (${id}):`, err);
   }
 }
@@ -820,48 +823,70 @@ export function registerInstantPlaceSprites(map) {
   }
 }
 
+/** Освобождает ссылки на уничтоженный экземпляр MapLibre при разборе/смене карты. */
+export function unbindPlacesMap(map) {
+  if (map) loadedCustomImagesByMap.delete(map);
+  if (!map || lastUploadedPlacesMap === map) {
+    lastUploadedPlacesMap = null;
+    lastUploadedPlacesSig = "";
+  }
+  if (!map || hdStampsUpgradeMap === map) {
+    hdStampsUpgradeMap = null;
+    hdStampsUpgradePromise = null;
+  }
+}
+
 /** Регистрирует 42 Ultra-HD столицы и великие крепости (576×576 @8x из `atlas_hd.webp`, без дублей в `atlas.webp`). */
-export async function upgradeStampsToHd(map) {
-  if (!map || !stampsAtlasHdMeta?.rects || typeof createImageBitmap !== "function") return;
+export async function upgradeStampsToHd(map, signal = null) {
+  if (!map || !map.style || signal?.aborted || !stampsAtlasHdMeta?.rects || typeof createImageBitmap !== "function") return;
   if (hdStampsUpgradeMap === map && hdStampsUpgradePromise) return hdStampsUpgradePromise;
   hdStampsUpgradeMap = map;
   hdStampsUpgradePromise = (async () => {
+    let hdBmp = null;
     try {
       const hdBlob = await fetchStampsAtlasBlob(STAMPS_ATLAS_HD_URL, "high", true);
-      const hdBmp = hdBlob ? await createImageBitmap(hdBlob).catch(() => null) : null;
-      if (!hdBmp || !map.style) { hdBmp?.close?.(); return; }
+      if (signal?.aborted || !map.style) return;
+      hdBmp = hdBlob ? await createImageBitmap(hdBlob).catch(() => null) : null;
+      if (!hdBmp || signal?.aborted || !map.style) return;
       const hdEntries = Object.entries(stampsAtlasHdMeta.rects);
       const hdCell = Number(stampsAtlasHdMeta.cell) || 576;
       const hdPr = hdCell >= 500 ? 8 : 4;
       const hdPreBaked = !!stampsAtlasHdMeta.harmonized;
       await Promise.all(hdEntries.map(async ([id, rect]) => {
+        if (signal?.aborted || !map.style) return;
         const imgId = `st_${id}`;
         const [x, y, w, h] = rect;
         const sub = await createImageBitmap(hdBmp, x, y, w, h);
-        const toned = hdPreBaked ? sub : harmonizeStampBitmap(sub, id);
-        if (map.style) {
+        try {
+          if (signal?.aborted || !map.style) return;
+          const toned = hdPreBaked ? sub : harmonizeStampBitmap(sub, id);
           if (map.hasImage(imgId)) map.removeImage(imgId);
           map.addImage(imgId, toned, { pixelRatio: hdPr });
+        } finally {
+          sub.close?.();
         }
-        sub.close?.();
       }));
-      hdBmp.close?.();
-      map.triggerRepaint?.();
+      if (!signal?.aborted && map.style) map.triggerRepaint?.();
     } catch (err) {
-      console.warn("vedmak-map | hd stamps upgrade:", err);
+      if (!signal?.aborted && map?.style) console.warn("vedmak-map | hd stamps upgrade:", err);
       if (hdStampsUpgradeMap === map) hdStampsUpgradePromise = null;
+    } finally {
+      hdBmp?.close?.();
     }
   })();
   return hdStampsUpgradePromise;
 }
 
-export async function registerAllStamps(map, mapId = DEFAULT_MAP_ID, { deferHd = false } = {}) {
+export async function registerAllStamps(map, mapId = DEFAULT_MAP_ID, { deferHd = false, signal = null } = {}) {
+  if (!map || !map.style || signal?.aborted) return;
   loadedCustomImagesByMap.delete(map);
   registerInstantPlaceSprites(map);
 
   // 1. Загружаем базовый HD-атлас 132 не-HD штампов (288×288 @4x, 1.95 МБ — 0 дублей с atlas_hd.webp!);
   //    при deferHd=true Ultra-HD атлас 42 столиц (1.89 МБ) подгружается отдельно при z >= 5.5 (до minzoom: 6.0)!
   if (stampsAtlasMeta?.rects && typeof createImageBitmap === "function") {
+    let hdBmp = null;
+    let baseBmp = null;
     try {
       const [hdBlob, baseBlob] = await Promise.all([
         (!deferHd && stampsAtlasHdMeta?.rects)
@@ -869,10 +894,12 @@ export async function registerAllStamps(map, mapId = DEFAULT_MAP_ID, { deferHd =
           : Promise.resolve(null),
         fetchStampsAtlasBlob(STAMPS_ATLAS_URL, deferHd ? "low" : "high", false)
       ]);
-      const [hdBmp, baseBmp] = await Promise.all([
+      if (signal?.aborted || !map.style) return;
+      [hdBmp, baseBmp] = await Promise.all([
         hdBlob ? createImageBitmap(hdBlob).catch(() => null) : Promise.resolve(null),
         baseBlob ? createImageBitmap(baseBlob).catch(() => null) : Promise.resolve(null)
       ]);
+      if (signal?.aborted || !map.style) return;
 
       const registeredHd = new Set();
       if (hdBmp && stampsAtlasHdMeta?.rects) {
@@ -883,43 +910,59 @@ export async function registerAllStamps(map, mapId = DEFAULT_MAP_ID, { deferHd =
         const hdPr = hdCell >= 500 ? 8 : 4;
         const hdPreBaked = !!stampsAtlasHdMeta.harmonized;
         await Promise.all(hdEntries.map(async ([id, rect]) => {
+          if (signal?.aborted || !map.style) return;
           const imgId = `st_${id}`;
           registeredHd.add(id);
           if (map.hasImage(imgId)) return;
           const [x, y, w, h] = rect;
           const sub = await createImageBitmap(hdBmp, x, y, w, h);
-          const toned = hdPreBaked ? sub : harmonizeStampBitmap(sub, id);
-          if (!map.hasImage(imgId)) map.addImage(imgId, toned, { pixelRatio: hdPr });
-          sub.close?.();
+          try {
+            if (signal?.aborted || !map.style || map.hasImage(imgId)) return;
+            const toned = hdPreBaked ? sub : harmonizeStampBitmap(sub, id);
+            map.addImage(imgId, toned, { pixelRatio: hdPr });
+          } finally {
+            sub.close?.();
+          }
         }));
-        hdBmp.close?.();
       }
 
-      if (baseBmp) {
+      if (baseBmp && !signal?.aborted && map.style) {
         const entries = Object.entries(stampsAtlasMeta.rects);
         const cellSz = Number(stampsAtlasMeta.cell) || (entries[0]?.[1]?.[2] ?? 144);
         const pr = cellSz >= 240 ? 4 : 2;
         const basePreBaked = !!stampsAtlasMeta.harmonized;
         await Promise.all(entries.map(async ([id, rect]) => {
+          if (signal?.aborted || !map.style) return;
           if (registeredHd.has(id)) return;
           const imgId = `st_${id}`;
           if (map.hasImage(imgId)) return;
           const [x, y, w, h] = rect;
           const sub = await createImageBitmap(baseBmp, x, y, w, h);
-          const toned = basePreBaked ? sub : harmonizeStampBitmap(sub, id);
-          if (!map.hasImage(imgId)) map.addImage(imgId, toned, { pixelRatio: pr });
-          sub.close?.();
+          try {
+            if (signal?.aborted || !map.style || map.hasImage(imgId)) return;
+            const toned = basePreBaked ? sub : harmonizeStampBitmap(sub, id);
+            map.addImage(imgId, toned, { pixelRatio: pr });
+          } finally {
+            sub.close?.();
+          }
         }));
-        baseBmp.close?.();
         if (stampWorkCv) { stampWorkCv.width = 0; stampWorkCv.height = 0; stampWorkCv = null; stampWorkCtx = null; }
+        if (signal?.aborted || !map.style) return;
         map.triggerRepaint?.();
         const hdRects = stampsAtlasHdMeta?.rects;
         if (map.hasImage("st__glade") && stampsCatalog.every(s => map.hasImage(`st_${s.id}`) || (deferHd && !!hdRects?.[s.id]))) return;
       }
     } catch (err) {
+      if (signal?.aborted || !map.style) return;
       console.warn("vedmak-map | stamps atlas fallback:", err);
+    } finally {
+      hdBmp?.close?.();
+      baseBmp?.close?.();
     }
   }
+
+  // Если карта уже закрыта/разобрана — ни в коем случае не запускаем 173 поштучных запроса фолбэка!
+  if (signal?.aborted || !map.style) return;
 
   // Запасной путь (поштучная загрузка, если атлас не найден)
   const used = new Set();
@@ -930,14 +973,16 @@ export async function registerAllStamps(map, mapId = DEFAULT_MAP_ID, { deferHd =
   const deferred = stampsCatalog.filter(s => used.size && !used.has(s.id));
 
   await Promise.all([
-    loadImg(map, "st__glade", `${MOD_PATH}/assets/stamps/_glade.webp?v=6`, 4),
-    ...primary.map(s => loadImg(map, `st_${s.id}`, `${MOD_PATH}/assets/stamps/${s.file}?v=6`, (s.size || 288) >= 240 ? 4 : 2))
+    loadImg(map, "st__glade", `${MOD_PATH}/assets/stamps/_glade.webp?v=6`, 4, signal),
+    ...primary.map(s => loadImg(map, `st_${s.id}`, `${MOD_PATH}/assets/stamps/${s.file}?v=6`, (s.size || 288) >= 240 ? 4 : 2, signal))
   ]);
 
-  if (deferred.length) {
-    setTimeout(() => {
-      Promise.all(deferred.map(s => loadImg(map, `st_${s.id}`, `${MOD_PATH}/assets/stamps/${s.file}?v=6`, (s.size || 288) >= 240 ? 4 : 2))).catch(() => {});
+  if (deferred.length && !signal?.aborted && map.style) {
+    const tid = setTimeout(() => {
+      if (signal?.aborted || !map.style) return;
+      Promise.all(deferred.map(s => loadImg(map, `st_${s.id}`, `${MOD_PATH}/assets/stamps/${s.file}?v=6`, (s.size || 288) >= 240 ? 4 : 2, signal))).catch(() => {});
     }, 600);
+    signal?.addEventListener("abort", () => clearTimeout(tid), { once: true });
   }
 }
 
@@ -988,6 +1033,7 @@ export function getAllVisiblePlaces(mapId = DEFAULT_MAP_ID) {
 
   for (let i = 0; i < partyPins.length; i++) {
     const pp = partyPins[i];
+    if (!isVisibleToUser(pp)) continue;
     if (!gm && isPointFoggedForUser(pp.lng, pp.lat, mapId, preFog, preTokens)) continue;
     out.push({
       ...pp,
@@ -1079,8 +1125,10 @@ function buildPlacesGeoJSON(places) {
       const hasLights = !isMed && !isNaval && tier <= 3 && !["ruins_battle", "elven_ruins", "brokilon_tree", "swamp_shrine"].includes(stamp);
       const rawName = String(p.ru || "");
       const name = rawName.replace(/\s*\([^)]*\)\s*/g, "").trim() || rawName;
-      const minz = p.minZoom !== null && p.minZoom !== undefined && p.minZoom !== ""
-        ? Number(p.minZoom)
+      const rawMinz = p.minZoom;
+      const parsedMinz = (rawMinz !== null && rawMinz !== undefined && rawMinz !== "") ? Number(rawMinz) : NaN;
+      const minz = (Number.isFinite(parsedMinz) && parsedMinz > 0)
+        ? parsedMinz
         : ((p.personal || p.partyPin) ? 4.0 : tier === 1 ? 3.5 : tier === 2 ? 4.8 : tier === 3 ? 5.9 : 6.7);
       return {
         type: "Feature",
@@ -1547,7 +1595,8 @@ export async function refreshPlacesLayer(map, mapId = DEFAULT_MAP_ID) {
   const uploadSig = `${cachedPlacesKey}|tp:${terrainProbe ? 1 : 0}`;
   if (lastUploadedPlacesMap !== map || lastUploadedPlacesSig !== uploadSig) {
     await ensureCustomStampImages(map, places);
-    map.getSource("vm-src-places").setData(buildPlacesGeoJSON(places));
+    if (!map.style) return;
+    map.getSource("vm-src-places")?.setData(buildPlacesGeoJSON(places));
     lastUploadedPlacesMap = map;
     lastUploadedPlacesSig = uploadSig;
   }
@@ -1738,7 +1787,10 @@ export async function savePlaceForm(place, formData, mapId = DEFAULT_MAP_ID) {
       lng: formData.lng,
       lat: formData.lat,
       desc: formData.desc,
-      tomeUuids
+      tomeUuids,
+      authorId: place?.authorId,
+      authorName: place?.authorName,
+      gmOnly: isGM() ? (formData.gmOnly !== undefined ? !!formData.gmOnly : !!place?.gmOnly) : !!place?.gmOnly
     }, mapId);
   }
   if (formData.personal) {
@@ -1752,10 +1804,14 @@ export async function savePlaceForm(place, formData, mapId = DEFAULT_MAP_ID) {
       tomeUuids
     }, mapId);
   }
+  const rawMinZoom = formData.minZoom !== undefined ? formData.minZoom : place?.minZoom;
+  const parsedMinZoom = (rawMinZoom !== null && rawMinZoom !== undefined && rawMinZoom !== "") ? Number(rawMinZoom) : NaN;
+  const cleanMinZoom = (Number.isFinite(parsedMinZoom) && parsedMinZoom > 0) ? parsedMinZoom : null;
   if (!place || place.custom) {
     return upsertCustomPlace({
       ...(place || {}),
       ...formData,
+      minZoom: cleanMinZoom,
       tomeUuids,
       marketNotes: formData.marketNotes !== undefined ? String(formData.marketNotes ?? "") : String(place?.marketNotes ?? "")
     }, mapId);
@@ -1768,7 +1824,7 @@ export async function savePlaceForm(place, formData, mapId = DEFAULT_MAP_ID) {
     lng: Number(formData.lng),
     lat: Number(formData.lat),
     scale: Number(formData.scale) || 1,
-    minZoom: formData.minZoom !== "" ? Number(formData.minZoom) : null,
+    minZoom: cleanMinZoom,
     desc: formData.desc,
     marketNotes: formData.marketNotes !== undefined ? String(formData.marketNotes ?? "") : String(place?.marketNotes ?? ""),
     gmNotes: formData.gmNotes,

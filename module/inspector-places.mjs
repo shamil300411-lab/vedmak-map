@@ -396,7 +396,8 @@ export function installPlaces(ins) {
       for (const m of mList) {
         if (m.solved) continue;
         if (!gm && !m.visible) continue;
-        if (matchPlaceText(m.goal) || matchPlaceText(m.notes)) {
+        // Для игроков никогда не ищем по скрытым заметкам ведущего (m.notes)
+        if (matchPlaceText(m.goal) || (gm && matchPlaceText(m.notes))) {
           dossierMysteries.push({ id: m.id, goal: m.goal || "Тайна" });
         }
       }
@@ -574,7 +575,7 @@ export function installPlaces(ins) {
           </div>
           ${siegeCnt ? `<div class="vm-warn-pill"><i class="fa-solid fa-fire"></i> В осаде (отрядов под стенами: ${siegeCnt})</div>` : ""}
           <div class="vm-link-row">
-            <button type="button" class="vm-btn gold" data-act-open-actor><i class="fa-solid fa-fort-awesome"></i> Лист поселения</button>
+            <button type="button" class="vm-btn gold" data-act-open-actor><i class="fa-solid fa-chess-rook"></i> Лист поселения</button>
             ${game.vedmak?.council?.open ? `<button type="button" class="vm-btn" data-act-council><i class="fa-solid fa-crown"></i> Совет правителя</button>` : ""}
             ${isGM() && game.vedmak?.settlement?.askWeek ? `<button type="button" class="vm-btn" data-act-week><i class="fa-solid fa-calendar-check"></i> Неделя прошла</button>` : ""}
           </div>
@@ -1153,7 +1154,7 @@ export function installPlaces(ins) {
           marketNotes: isSimplePin ? "" : val("marketNotes").trim(),
           desc: val("desc").trim(),
           gmNotes: isSimplePin ? "" : val("gmNotes").trim(),
-          gmOnly: isSimplePin ? false : !!root.querySelector('[name="gmOnly"]')?.checked,
+          gmOnly: isSimplePin ? (isPartyPin ? !!place?.gmOnly : false) : !!root.querySelector('[name="gmOnly"]')?.checked,
           lng: Number(place?.lng ?? lng),
           lat: Number(place?.lat ?? lat),
           personal: isPersonal,

@@ -206,9 +206,6 @@ export function installEvents(ins) {
     `;
     inspectorEl.classList.add("show");
     inspectorEl.querySelector("[data-ins-close]").onclick = closeInspector;
-    if (topWz) {
-      inspectorEl.querySelector("[data-hz-open-wz]")?.addEventListener("click", () => showWarZone(topWz));
-    }
     inspectorEl.querySelector("[data-ch-edit]")?.addEventListener("click", () => openChronicleModal({ ev, lng: ev.lng, lat: ev.lat }));
     inspectorEl.querySelector("[data-ch-del]")?.addEventListener("click", async () => { await deleteChronicle(ev.id, ctx.mapId()); closeInspector(); });
   }
@@ -568,8 +565,10 @@ export function installEvents(ins) {
 
   function openWarZoneModal({ zone = null, lng = 0, lat = 0 } = {}) {
     const mapId = ctx.mapId();
-    const curLng = Number(zone?.lng ?? lng) || 0;
-    const curLat = Number(zone?.lat ?? lat) || 0;
+    const rawCurLng = Number(zone?.lng ?? lng);
+    const rawCurLat = Number(zone?.lat ?? lat);
+    const curLng = Number.isFinite(rawCurLng) ? rawCurLng : 0;
+    const curLat = Number.isFinite(rawCurLat) ? rawCurLat : 0;
     const detected = !zone?.realmId ? findRealmAtPoint(curLng, curLat, mapId) : null;
     const realms = getCanonicalRealms().map(f => f.properties).sort((a, b) => a.ru.localeCompare(b.ru, "ru"));
     const initRealm = zone?.realmId ?? detected?.id ?? "";
@@ -647,6 +646,10 @@ export function installEvents(ins) {
         const v = n => root.querySelector(`[name="${n}"]`)?.value ?? "";
         const rawPrice = v("priceModPct").trim();
         const priceModPct = rawPrice === "" ? null : Number(rawPrice);
+        const rawLng = v("lng").trim();
+        const rawLat = v("lat").trim();
+        const parsedLng = rawLng === "" ? NaN : Number(rawLng);
+        const parsedLat = rawLat === "" ? NaN : Number(rawLat);
         const saved = await upsertWarZone({
           ...(zone || {}),
           name: v("name").trim() || "Зона фронта",
@@ -655,8 +658,8 @@ export function installEvents(ins) {
           intensity: Math.max(1, Math.min(3, Number(v("intensity") || 2))),
           shape: zone?.shape || "circle",
           radiusKm: Math.max(10, Math.min(600, Number(v("radiusKm") || 90))),
-          lng: Number(v("lng")) || curLng,
-          lat: Number(v("lat")) || curLat,
+          lng: Number.isFinite(parsedLng) ? parsedLng : curLng,
+          lat: Number.isFinite(parsedLat) ? parsedLat : curLat,
           realmId: v("realmId"),
           priceModPct: Number.isFinite(priceModPct) ? priceModPct : null,
           desc: v("desc").trim(),
