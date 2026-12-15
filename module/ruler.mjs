@@ -782,6 +782,26 @@ export function createRulerController(map, cardEl, ctx) {
   let liveShareTimer = 0;
   let lastJourney = null; // { destTitle, marchedKm, advDays, rationDays, marchedDaysLabel, threatStop, rationsDone, isUnit, unitName }
   let marchTarget = null; // null = отряд игроков | { tokenId, name, isUnit }
+  let addQuery = "";
+  let acActiveIdx = -1;
+  let deferredRefresh = false;
+  let focusRefreshTimer = 0;
+
+  cardEl.addEventListener("focusout", () => {
+    if (!deferredRefresh) return;
+    clearTimeout(focusRefreshTimer);
+    focusRefreshTimer = setTimeout(() => {
+      focusRefreshTimer = 0;
+      if (!deferredRefresh || !active) return;
+      const focused = cardEl.contains(document.activeElement)
+        ? document.activeElement.closest("input, select, textarea")
+        : null;
+      if (!focused) {
+        deferredRefresh = false;
+        renderCard();
+      }
+    }, 150);
+  });
 
   const nextUid = () => `st_${stopSeq++}`;
 
@@ -1001,11 +1021,13 @@ export function createRulerController(map, cardEl, ctx) {
     scheduleLivePlanSync();
   }
 
-  function renderCard() {
+  function renderCard({ refocusAdd = false } = {}) {
     if (!active) {
       cardEl.classList.remove("show");
       return;
     }
+    const prevBodyScroll = cardEl.querySelector(".vm-ruler-body")?.scrollTop ?? 0;
+    deferredRefresh = false;
     cardEl.classList.add("show");
     const mapId = ctx.mapId();
     const places = getAllVisiblePlaces(mapId).sort((a, b) => a.ru.localeCompare(b.ru, "ru"));
@@ -1030,7 +1052,6 @@ export function createRulerController(map, cardEl, ctx) {
     const opts = `<option value="">— точка на карте —</option>` + places
       .map(p => `<option value="${escHtml(p.id)}">${escHtml(p.ru)}</option>`)
       .join("");
-    const placeSearchDl = `<datalist id="vm-ruler-places-dl">${places.map(p => `<option value="${escHtml(p.ru)}">`).join("")}</datalist>`;
 
     const stopsHtml = stops.length
       ? stops.map((s, idx) => {
@@ -1077,8 +1098,10 @@ export function createRulerController(map, cardEl, ctx) {
       </div>
       <div class="vm-ruler-stops">${stopsHtml}</div>
       <div class="vm-ruler-add-stop">
-        ${placeSearchDl}
-        <input type="search" list="vm-ruler-places-dl" data-r-add-input placeholder="+ Добавить город по пути…">
+        <div class="vm-place-ac">
+          <input type="search" value="${escHtml(addQuery)}" data-r-add-input placeholder="+ Добавить город по пути…" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false">
+          <div class="vm-place-ac-pop" data-r-add-list role="listbox" hidden></div>
+        </div>
         <button type="button" class="vm-btn gold vm-btn-xs" data-r-add-btn title="Добавить город в маршрут"><i class="fa-solid fa-plus"></i> Добавить</button>
       </div>
       <div class="vm-field">
@@ -1285,29 +1308,153 @@ export function createRulerController(map, cardEl, ctx) {
       };
     }
 
+    const nextBody = cardEl.querySelector(".vm-ruler-body");
+    if (nextBody && prevBodyScroll > 0) nextBody.scrollTop = prevBodyScroll;
+
     const addInput = cardEl.querySelector("[data-r-add-input]");
+    const addList = cardEl.querySelector("[data-r-add-list]");
+    let acMatches = [];
+
+    const rankPlaces = rawQ => {
+      const q = String(rawQ ?? "").trim().toLowerCase();
+      if (!q) return places.slice(0, 36);
+      const exact = [];
+      const starts = [];
+      const wordStarts = [];
+      const contains = [];
+      const wordRe = new RegExp(`(?:^|[\\s\\-(«"])${q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`);
+      for (const p of places) {
+        const name = p.ru.trim().toLowerCase();
+        if (name === q) exact.push(p);
+        else if (name.startsWith(q)) starts.push(p);
+        else if (wordRe.test(name)) wordStarts.push(p);
+        else if (name.includes(q)) contains.push(p);
+      }
+      return [...exact, ...starts, ...wordStarts, ...contains].slice(0, 36);
+    };
+
+    const closeAc = () => {
+      if (!addList) return;
+      addList.hidden = true;
+      addList.innerHTML = "";
+      acActiveIdx = -1;
+      addInput?.setAttribute("aria-expanded", "false");
+    };
+
+    const positionAc = () => {
+      if (!addInput || !addList || addList.hidden) return;
+      const r = addInput.getBoundingClientRect();
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const w = Math.max(Math.round(r.width), 220);
+      const left = Math.max(8, Math.min(r.left, vw - w - 8));
+      const spaceBelow = vh - r.bottom - 10;
+      const spaceAbove = r.top - 10;
+      const openUp = spaceBelow < 160 && spaceAbove > spaceBelow;
+      const maxH = Math.max(110, Math.min(240, (openUp ? spaceAbove : spaceBelow) - 4));
+      addList.style.left = `${Math.round(left)}px`;
+      addList.style.width = `${w}px`;
+      addList.style.maxHeight = `${Math.floor(maxH)}px`;
+      if (openUp) {
+        addList.style.top = "auto";
+        addList.style.bottom = `${Math.round(vh - r.top + 3)}px`;
+      } else {
+        addList.style.bottom = "auto";
+        addList.style.top = `${Math.round(r.bottom + 3)}px`;
+      }
+    };
+
+    const addPlaceStop = (place, { keepFocus = true } = {}) => {
+      if (!place) return false;
+      addQuery = "";
+      acActiveIdx = -1;
+      closeAc();
+      stops.push(makeStopFromPlace(place, defaultLinkMode));
+      rebuildPointsFromStops();
+      renderCard({ refocusAdd: keepFocus });
+      return true;
+    };
+
+    const highlightAc = nextIdx => {
+      if (!addList || addList.hidden) return;
+      const rows = addList.querySelectorAll(".vm-place-ac-opt");
+      if (!rows.length) { acActiveIdx = -1; return; }
+      acActiveIdx = ((nextIdx % rows.length) + rows.length) % rows.length;
+      rows.forEach((el, i) => el.classList.toggle("is-active", i === acActiveIdx));
+      rows[acActiveIdx]?.scrollIntoView({ block: "nearest" });
+    };
+
+    const renderAc = () => {
+      if (!addInput || !addList) return;
+      acMatches = rankPlaces(addInput.value);
+      if (!acMatches.length) {
+        addList.innerHTML = `<div class="vm-place-ac-empty">Город не найден</div>`;
+        addList.hidden = false;
+        acActiveIdx = -1;
+        addInput.setAttribute("aria-expanded", "true");
+        positionAc();
+        return;
+      }
+      acActiveIdx = addQuery.trim() ? 0 : -1;
+      addList.innerHTML = acMatches.map((p, i) => `
+        <button type="button" class="vm-place-ac-opt${i === acActiveIdx ? " is-active" : ""}" data-place-id="${escHtml(p.id)}" role="option">
+          <i class="fa-solid ${p.partyPin ? "fa-flag" : (p.personal ? "fa-bookmark" : "fa-location-dot")}" aria-hidden="true"></i>
+          <span>${escHtml(p.ru)}</span>
+        </button>
+      `).join("");
+      addList.hidden = false;
+      addInput.setAttribute("aria-expanded", "true");
+      positionAc();
+    };
+
     const tryAddPlaceByName = () => {
-      const q = String(addInput?.value ?? "").trim().toLowerCase();
+      const q = String(addInput?.value ?? addQuery ?? "").trim();
       if (!q) return;
-      const exact = places.find(p => p.ru.trim().toLowerCase() === q)
-        ?? places.find(p => p.ru.trim().toLowerCase().startsWith(q))
-        ?? places.find(p => p.ru.trim().toLowerCase().includes(q));
-      if (!exact) {
+      const matches = rankPlaces(q);
+      const picked = (acActiveIdx >= 0 && acMatches[acActiveIdx]) || matches[0];
+      if (!picked) {
         ui.notifications?.info?.("Город не найден на карте.");
         return;
       }
-      stops.push(makeStopFromPlace(exact, defaultLinkMode));
-      rebuildPointsFromStops();
-      renderCard();
+      addPlaceStop(picked, { keepFocus: true });
     };
+
+    addList?.addEventListener("mousedown", e => {
+      const opt = e.target?.closest?.("[data-place-id]");
+      if (!opt) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const place = places.find(p => p.id === opt.dataset.placeId);
+      if (place) addPlaceStop(place, { keepFocus: true });
+    });
     cardEl.querySelector("[data-r-add-btn]")?.addEventListener("click", tryAddPlaceByName);
+    addInput?.addEventListener("focus", () => { renderAc(); });
+    addInput?.addEventListener("input", () => {
+      addQuery = addInput.value;
+      renderAc();
+    });
+    addInput?.addEventListener("blur", () => {
+      setTimeout(() => { if (document.activeElement !== addInput) closeAc(); }, 100);
+    });
     addInput?.addEventListener("keydown", e => {
-      if (e.key === "Enter") { e.preventDefault(); tryAddPlaceByName(); }
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        if (addList?.hidden) renderAc();
+        else highlightAc(acActiveIdx + 1);
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        if (addList?.hidden) renderAc();
+        else highlightAc(acActiveIdx <= 0 ? acMatches.length - 1 : acActiveIdx - 1);
+      } else if (e.key === "Escape") {
+        if (addList && !addList.hidden) { e.preventDefault(); e.stopPropagation(); closeAc(); }
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        tryAddPlaceByName();
+      }
     });
-    addInput?.addEventListener("change", () => {
-      const q = String(addInput.value || "").trim().toLowerCase();
-      if (q && places.some(p => p.ru.trim().toLowerCase() === q)) tryAddPlaceByName();
-    });
+    if (refocusAdd && addInput) {
+      addInput.focus({ preventScroll: true });
+    }
 
     cardEl.querySelector("[data-r-pace]").onchange = e => {
       paceKey = e.target.value;
@@ -1790,6 +1937,9 @@ export function createRulerController(map, cardEl, ctx) {
         fromPlaceId = "";
         toPlaceId = "";
         marchTarget = null;
+        addQuery = "";
+        acActiveIdx = -1;
+        deferredRefresh = false;
         if (draggingStopIdx >= 0) {
           draggingStopIdx = -1;
           map.dragPan?.enable?.();
@@ -1835,6 +1985,8 @@ export function createRulerController(map, cardEl, ctx) {
       toPlaceId = "";
       roadNames = [];
       lastJourney = null;
+      addQuery = "";
+      acActiveIdx = -1;
       syncGeometry();
       renderCard();
     },
@@ -2004,7 +2156,15 @@ export function createRulerController(map, cardEl, ctx) {
       }
     },
     refresh() {
-      if (active) renderCard();
+      if (!active) return;
+      const focused = cardEl.contains(document.activeElement)
+        ? document.activeElement.closest("input, select, textarea")
+        : null;
+      if (focused) {
+        deferredRefresh = true;
+        return;
+      }
+      renderCard();
     }
   };
 
