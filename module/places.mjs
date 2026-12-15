@@ -1001,8 +1001,7 @@ export function getAllVisiblePlaces(mapId = DEFAULT_MAP_ID) {
   const overrides = peekMapSlice("placesOverrides", mapId);
   const custom = peekMapSlice("customPlaces", mapId);
   const partyPins = peekMapSlice("partyPins", mapId);
-  const allPersonal = game.user?.getFlag?.(MOD_ID, "personalPins");
-  const personal = (allPersonal && Array.isArray(allPersonal[mapId])) ? allPersonal[mapId] : [];
+  const personal = getPersonalPins(mapId);
   const preFog = gm ? null : peekMapSlice("fog", mapId);
   const preTokens = (!gm && preFog?.enabled && preFog.autoParty !== false) ? peekMapSlice("tokens", mapId) : null;
   const out = [];
@@ -1057,7 +1056,10 @@ export function getAllVisiblePlaces(mapId = DEFAULT_MAP_ID) {
       canonical: false,
       custom: false,
       personal: true,
-      partyPin: false
+      partyPin: false,
+      ownerId: pin.ownerId ?? game.user?.id ?? "",
+      ownerName: pin.ownerName ?? game.user?.name ?? "",
+      foreignPersonal: !!pin.foreignPersonal
     });
   }
 
@@ -1124,7 +1126,8 @@ function buildPlacesGeoJSON(places) {
       const hasGlade = !isMed && !isNaval && (plinthIcon === "plinth_earth" || plinthIcon === "plinth_toussaint") && stamp !== "brokilon_tree";
       const hasLights = !isMed && !isNaval && tier <= 3 && !["ruins_battle", "elven_ruins", "brokilon_tree", "swamp_shrine"].includes(stamp);
       const rawName = String(p.ru || "");
-      const name = rawName.replace(/\s*\([^)]*\)\s*/g, "").trim() || rawName;
+      const baseName = rawName.replace(/\s*\([^)]*\)\s*/g, "").trim() || rawName;
+      const name = (p.personal && p.foreignPersonal && p.ownerName) ? `${baseName} · ${p.ownerName}` : baseName;
       const rawMinz = p.minZoom;
       const parsedMinz = (rawMinz !== null && rawMinz !== undefined && rawMinz !== "") ? Number(rawMinz) : NaN;
       const minz = (Number.isFinite(parsedMinz) && parsedMinz > 0)
@@ -1801,7 +1804,8 @@ export async function savePlaceForm(place, formData, mapId = DEFAULT_MAP_ID) {
       lng: formData.lng,
       lat: formData.lat,
       desc: formData.desc,
-      tomeUuids
+      tomeUuids,
+      ownerId: place?.ownerId
     }, mapId);
   }
   const rawMinZoom = formData.minZoom !== undefined ? formData.minZoom : place?.minZoom;

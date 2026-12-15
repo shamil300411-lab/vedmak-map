@@ -328,8 +328,14 @@ export function installPlaces(ins) {
     const realmFeat = getCanonicalRealms().find(f => f.properties.id === place.realm);
     const realmName = realmFeat?.properties?.ru || place.realm
       || (place.partyPin ? `Общая метка партии${place.authorName ? ` · ${place.authorName}` : ""}`
-        : (place.personal ? "Личная метка игрока" : "Дикие земли"));
-    const tierLabel = place.partyPin ? "Метка партии" : (place.personal ? "Личная метка" : (TIER_LABELS[place.tier] || "Поселение"));
+        : (place.personal
+          ? (place.foreignPersonal && place.ownerName ? `Личная метка · ${place.ownerName}` : "Личная метка игрока")
+          : "Дикие земли"));
+    const tierLabel = place.partyPin
+      ? "Метка партии"
+      : (place.personal
+        ? (place.foreignPersonal && place.ownerName ? `Личная метка (${place.ownerName})` : "Личная метка")
+        : (TIER_LABELS[place.tier] || "Поселение"));
 
     // Ближайшие 4 поселения
     const nearby = getAllVisiblePlaces(mapId)
@@ -888,7 +894,7 @@ export function installPlaces(ins) {
     });
     inspectorEl.querySelector("[data-act-delete]")?.addEventListener("click", async () => {
       if (place.partyPin) await deletePartyPin(place.id, mapId);
-      else if (place.personal) await deletePersonalPin(place.id, mapId);
+      else if (place.personal) await deletePersonalPin(place.id, mapId, place.ownerId);
       else await deletePlace(place.id, place.custom, mapId);
       closeInspector();
       ui.notifications?.info?.(`Метка «${place.ru}» удалена с карты (без следов на растре).`);

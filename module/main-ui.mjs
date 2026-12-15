@@ -224,7 +224,7 @@ export function createMapUI(host) {
     const msgs = {
       "select-tokens": { text: "Рамка фишек: зажмите ЛКМ и обведите фишки на карте (или Shift+ЛКМ в обычном режиме), затем нажмите «Объединить в группу».", finish: false },
       "add-place":     { text: "Кликните по карте, чтобы поставить новое поселение или метку.", finish: false },
-      "add-personal":  { text: "Кликните по карте, чтобы поставить личную метку (видна только вам).", finish: false },
+      "add-personal":  { text: "Кликните по карте, чтобы поставить личную метку (видна только вам и ведущему).", finish: false },
       "add-party-pin": { text: "Кликните по карте, чтобы поставить общую метку партии (видна всем игрокам и ведущему).", finish: false },
       "drag-places":   { text: "Зажмите и перетащите любую 3/4-миниатюру поселения на новое место.", finish: false },
       "draw-realm":    { text: `Рисование области: кликайте точки контура (${realmDrawer?.count() ?? 0}).`, finish: true, undo: true },
@@ -489,7 +489,7 @@ export function createMapUI(host) {
                 <button type="button" class="vm-btn" data-mode-btn="ping" title="Поставить видимый всем пинг на карте (также Alt+ЛКМ или удержание ЛКМ 0.5 с)"><i class="fa-solid fa-bullseye"></i> Пинг</button>
                 <button type="button" class="vm-btn gold" data-mode-btn="sketch-draw" data-vm-sketch-btn title="Уголь разведчика: свободное рисование и тактические наброски прямо на карте"><i class="fa-solid fa-highlighter"></i> Уголь</button>
                 <button type="button" class="vm-btn" data-mode-btn="add-party-pin" title="Общая метка партии (видна всем игрокам и ведущему)"><i class="fa-solid fa-map-pin"></i> Метка партии</button>
-                <button type="button" class="vm-btn" data-mode-btn="add-personal" title="Личная метка (видна только вам)"><i class="fa-solid fa-thumbtack"></i> Моя метка</button>
+                <button type="button" class="vm-btn" data-mode-btn="add-personal" title="Личная метка (видна только вам и ведущему)"><i class="fa-solid fa-thumbtack"></i> Моя метка</button>
               </div>
               <button type="button" class="vm-btn vm-btn-wide" data-vm-overview title="Показать карту целиком: от Драконьих гор до Офира">
                 <i class="fa-solid fa-earth-europe"></i> Весь Континент
@@ -694,7 +694,9 @@ export function createMapUI(host) {
           hits.push({
             kind: "place",
             label: p.ru,
-            sub: p.personal ? "Личная метка" : (p.partyPin ? "Метка партии" : "Поселение"),
+            sub: p.personal
+              ? (p.foreignPersonal && p.ownerName ? `Личная метка · ${p.ownerName}` : "Личная метка")
+              : (p.partyPin ? "Метка партии" : "Поселение"),
             lng: p.lng,
             lat: p.lat,
             item: gm ? p : sanitizeForUser(p)

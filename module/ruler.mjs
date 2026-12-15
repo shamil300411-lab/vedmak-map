@@ -15,7 +15,7 @@ import {
 } from "./store.mjs";
 import { getAllVisiblePlaces } from "./places.mjs";
 import { getActiveFrontlineGeoJSON, findRealmAtPoint, loadRealmsAssets } from "./realms.mjs";
-import { findRoute } from "./roads.mjs";
+import { findRoute, findRouteBetweenPoints } from "./roads.mjs";
 import { getVisibleHazards } from "./hazards.mjs";
 import { getVisibleWarZones, routeCrossesWarZones, pointInWarZone, WAR_ZONE_KINDS, WAR_ZONE_CONTROLLERS } from "./war-zones.mjs";
 import { isPointFoggedForPlayers } from "./fog.mjs";
@@ -424,10 +424,28 @@ export function addRulerLayers(map) {
     filter: ["==", ["geometry-type"], "Point"],
     layout: { visibility: "none" },
     paint: {
-      "circle-radius": 5.5,
-      "circle-color": "#d94b32",
-      "circle-stroke-color": "#f6f0e2",
-      "circle-stroke-width": 1.8
+      "circle-radius": ["match", ["get", "role"], "start", 7, "end", 7, 6],
+      "circle-color": ["match", ["get", "role"], "start", "#5ed6b8", "end", "#d94b32", "#e8c474"],
+      "circle-stroke-color": "#110f0c",
+      "circle-stroke-width": 2
+    }
+  });
+
+  map.addLayer({
+    id: "vm-ruler-pt-labels",
+    type: "symbol",
+    source: "vm-src-ruler",
+    filter: ["==", ["geometry-type"], "Point"],
+    layout: {
+      visibility: "none",
+      "text-field": ["get", "num"],
+      "text-font": ["Witcher Serif Bold"],
+      "text-size": 10,
+      "text-allow-overlap": true,
+      "text-ignore-placement": true
+    },
+    paint: {
+      "text-color": "#0d0c0a"
     }
   });
 }
@@ -744,8 +762,13 @@ export async function stepTravelRoute(
 
 export function createRulerController(map, cardEl, ctx) {
   let active = false;
-  let points = [];        // [[lng, lat], ...]
+  let stops = [];         // [{ uid, placeId, label, coord: [lng, lat], linkMode: "road"|"straight" }]
+  let points = [];        // [[lng, lat], ...] — полная геометрия маршрута
   let paceKey = "ride";
+  let defaultLinkMode = "road";
+  let stopSeq = 1;
+  let draggingStopIdx = -1;
+  let dragCooldownUntil = 0;
   let fromPlaceId = "";
   let toPlaceId = "";
   let roadNames = [];
@@ -759,6 +782,87 @@ export function createRulerController(map, cardEl, ctx) {
   let liveShareTimer = 0;
   let lastJourney = null; // { destTitle, marchedKm, advDays, rationDays, marchedDaysLabel, threatStop, rationsDone, isUnit, unitName }
   let marchTarget = null; // null = отряд игроков | { tokenId, name, isUnit }
+
+  const nextUid = () => `st_${stopSeq++}`;
+
+  function formatPointLabel(coord) {
+    return `Точка (${Number(coord[0]).toFixed(1)}°, ${Number(coord[1]).toFixed(1)}°)`;
+  }
+
+  function makeStopFromPlace(p, linkMode = defaultLinkMode) {
+    return {
+      uid: nextUid(),
+      placeId: p.id,
+      label: p.ru || p.name || "Поселение",
+      coord: [Number(p.lng), Number(p.lat)],
+      linkMode
+    };
+  }
+
+  function makeStopFromCoord(lng, lat, places = null, linkMode = defaultLinkMode) {
+    const list = places || getAllVisiblePlaces(ctx.mapId());
+    const clickPx = map.project([lng, lat]);
+    let snappedPlace = null;
+    let bestPx = 18;
+    for (const p of list) {
+      const px = map.project([p.lng, p.lat]);
+      const d = Math.hypot(px.x - clickPx.x, px.y - clickPx.y);
+      if (d <= bestPx) {
+        bestPx = d;
+        snappedPlace = p;
+      }
+    }
+    if (snappedPlace) return makeStopFromPlace(snappedPlace, linkMode);
+    const coord = [Number(Number(lng).toFixed(4)), Number(Number(lat).toFixed(4))];
+    return { uid: nextUid(), placeId: "", label: formatPointLabel(coord), coord, linkMode };
+  }
+
+  function rebuildPointsFromStops({ sync = true } = {}) {
+    const mapId = ctx.mapId();
+    if (!stops.length) {
+      points = [];
+      roadNames = [];
+      fromPlaceId = "";
+      toPlaceId = "";
+      if (sync) syncGeometry();
+      return;
+    }
+    fromPlaceId = stops[0].placeId || "";
+    toPlaceId = stops[stops.length - 1].placeId || "";
+    if (stops.length === 1) {
+      points = [[...stops[0].coord]];
+      roadNames = [];
+      if (sync) syncGeometry();
+      return;
+    }
+    const nextPoints = [[...stops[0].coord]];
+    const roadSet = new Set();
+    for (let i = 1; i < stops.length; i++) {
+      const a = stops[i - 1];
+      const b = stops[i];
+      if (b.linkMode === "straight" || haversineKm(a.coord, b.coord) < 1) {
+        const last = nextPoints[nextPoints.length - 1];
+        if (!last || last[0] !== b.coord[0] || last[1] !== b.coord[1]) nextPoints.push([...b.coord]);
+        if (stops.every((s, idx) => idx === 0 || s.linkMode === "straight")) roadSet.add("Прямой переход");
+      } else {
+        const res = findRouteBetweenPoints(a.coord, b.coord, {
+          fromId: a.placeId,
+          toId: b.placeId,
+          paceKey,
+          mapId
+        });
+        const seg = res?.coords?.length ? res.coords : [a.coord, b.coord];
+        for (const pt of seg) {
+          const last = nextPoints[nextPoints.length - 1];
+          if (!last || last[0] !== pt[0] || last[1] !== pt[1]) nextPoints.push([...pt]);
+        }
+        for (const rn of (res?.roadNames ?? [])) roadSet.add(rn);
+      }
+    }
+    points = nextPoints;
+    roadNames = [...roadSet];
+    if (sync) syncGeometry();
+  }
 
   /** Списать дорожные пайки за переход: сначала через хелпер vedmak, при его отсутствии — мягкий фолбэк. */
   async function consumePartyTravelRations(days) {
@@ -845,7 +949,13 @@ export function createRulerController(map, cardEl, ctx) {
       waypoints: computeDayWaypoints(points, Math.max(4, effSpeed)),
       color: planColor,
       fromPlaceId,
-      toPlaceId
+      toPlaceId,
+      stops: stops.map(s => ({
+        placeId: s.placeId || "",
+        label: s.label || "",
+        coord: [...s.coord],
+        linkMode: s.linkMode || "road"
+      }))
     };
   }
 
@@ -868,14 +978,24 @@ export function createRulerController(map, cardEl, ctx) {
     const features = [];
     if (points.length >= 2) {
       features.push({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: points } });
-      features.push({ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: points[0] } });
-      features.push({ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: points[points.length - 1] } });
-    } else if (points.length === 1) {
-      features.push({ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: points[0] } });
+    }
+    const handleStops = stops.length
+      ? stops
+      : (points.length === 1
+        ? [{ coord: points[0], label: "Старт" }]
+        : (points.length >= 2 ? [{ coord: points[0], label: "Старт" }, { coord: points[points.length - 1], label: "Финиш" }] : []));
+    for (let i = 0; i < handleStops.length; i++) {
+      const s = handleStops[i];
+      const role = i === 0 ? "start" : (i === handleStops.length - 1 ? "end" : "via");
+      features.push({
+        type: "Feature",
+        properties: { stopIndex: i, num: String(i + 1), role, label: s.label || "" },
+        geometry: { type: "Point", coordinates: s.coord }
+      });
     }
     src.setData(features.length ? { type: "FeatureCollection", features } : EMPTY_FC);
     const rVis = features.length ? "visible" : "none";
-    for (const lid of ["vm-ruler-glow", "vm-ruler-line", "vm-ruler-pts"]) {
+    for (const lid of ["vm-ruler-glow", "vm-ruler-line", "vm-ruler-pts", "vm-ruler-pt-labels"]) {
       if (map.getLayer(lid)) map.setLayoutProperty(lid, "visibility", rVis);
     }
     scheduleLivePlanSync();
@@ -907,13 +1027,35 @@ export function createRulerController(map, cardEl, ctx) {
     let activeTargetTok = marchTarget ? (allTokens.find(t => t.id === marchTarget.tokenId) ?? null) : null;
     if (marchTarget && !activeTargetTok) marchTarget = null;
 
-    const opts = `<option value="">— выбрать город —</option>` + places
+    const opts = `<option value="">— точка на карте —</option>` + places
       .map(p => `<option value="${escHtml(p.id)}">${escHtml(p.ru)}</option>`)
       .join("");
+    const placeSearchDl = `<datalist id="vm-ruler-places-dl">${places.map(p => `<option value="${escHtml(p.ru)}">`).join("")}</datalist>`;
+
+    const stopsHtml = stops.length
+      ? stops.map((s, idx) => {
+        const roleCls = idx === 0 ? "is-start" : (idx === stops.length - 1 ? "is-end" : "is-via");
+        const isRoad = s.linkMode !== "straight";
+        const legChip = idx > 0
+          ? `<div class="vm-ruler-leg"><button type="button" class="vm-leg-btn${isRoad ? " is-road" : ""}" data-r-toggle-leg="${idx}" title="Переключить способ прокладки этого участка (По трактам / Напрямик)"><i class="fa-solid ${isRoad ? "fa-road" : "fa-ruler"}"></i> ${isRoad ? "По трактам" : "Напрямик"}</button></div>`
+          : "";
+        const customOpt = !s.placeId ? `<option value="" selected>${escHtml(s.label)}</option>` : "";
+        return `${legChip}
+          <div class="vm-ruler-stop" data-stop-idx="${idx}">
+            <span class="vm-stop-num ${roleCls}" title="${idx === 0 ? "Старт" : (idx === stops.length - 1 ? "Финиш" : `Остановка ${idx + 1}`)}">${idx + 1}</span>
+            <select class="vm-stop-sel" data-r-stop-sel="${idx}">
+              ${customOpt}${places.map(p => `<option value="${escHtml(p.id)}" ${p.id === s.placeId ? "selected" : ""}>${escHtml(p.ru)}</option>`).join("")}
+            </select>
+            <button type="button" class="vm-btn vm-btn-xs icon-only" data-r-stop-up="${idx}" ${idx === 0 ? "disabled" : ""} title="Поднять выше"><i class="fa-solid fa-arrow-up"></i></button>
+            <button type="button" class="vm-btn vm-btn-xs icon-only" data-r-stop-down="${idx}" ${idx === stops.length - 1 ? "disabled" : ""} title="Опустить ниже"><i class="fa-solid fa-arrow-down"></i></button>
+            <button type="button" class="vm-btn vm-btn-xs icon-only danger" data-r-stop-del="${idx}" title="Удалить точку (ПКМ по точке на карте)"><i class="fa-solid fa-xmark"></i></button>
+          </div>`;
+      }).join("")
+      : `<div class="vm-ruler-empty">Кликайте по городам на карте или добавьте остановки ниже. Узлы можно перетаскивать.</div>`;
 
     cardEl.innerHTML = `
       <div class="vm-card-head">
-        <h3><i class="fa-solid ${activeTargetTok ? "fa-shield-halved" : "fa-compass-drafting"}"></i> ${activeTargetTok ? "Марш отряда" : "Линейка и поход"}</h3>
+        <h3><i class="fa-solid ${activeTargetTok ? "fa-shield-halved" : "fa-compass-drafting"}"></i> ${activeTargetTok ? "Марш отряда" : "Линейка и маршрут"}</h3>
         <button type="button" class="vm-btn icon-only" data-r-close title="Закрыть"><i class="fa-solid fa-xmark"></i></button>
       </div>
       <div class="vm-ruler-body">
@@ -923,15 +1065,21 @@ export function createRulerController(map, cardEl, ctx) {
           <button type="button" class="vm-btn vm-btn-xs" data-r-target-party title="Переключить линейку обратно на отряд игроков">К партии</button>
         </div>
       ` : ""}
-      <div class="vm-row2">
-        <div class="vm-field">
-          <label>Откуда (А)</label>
-          <select data-r-from>${opts}</select>
+      <div class="vm-ruler-mode-row">
+        <div class="vm-seg">
+          <button type="button" class="${defaultLinkMode === "road" ? "active" : ""}" data-r-mode="road" title="Строить путь по сети трактов и морских линий"><i class="fa-solid fa-road"></i> По трактам</button>
+          <button type="button" class="${defaultLinkMode === "straight" ? "active" : ""}" data-r-mode="straight" title="Прокладывать путь прямыми отрезками"><i class="fa-solid fa-ruler"></i> Напрямик</button>
         </div>
-        <div class="vm-field">
-          <label>Куда (Б)</label>
-          <select data-r-to>${opts}</select>
+        <div style="display:flex;gap:4px">
+          ${stops.length >= 2 ? `<button type="button" class="vm-btn vm-btn-xs" data-r-reverse title="Развернуть маршрут в обратном направлении"><i class="fa-solid fa-arrow-right-arrow-left"></i></button>` : ""}
+          ${stops.length >= 2 && defaultLinkMode === "road" ? `<button type="button" class="vm-btn vm-btn-xs" data-r-route title="Пересчитать маршрут по трактам"><i class="fa-solid fa-route"></i></button>` : ""}
         </div>
+      </div>
+      <div class="vm-ruler-stops">${stopsHtml}</div>
+      <div class="vm-ruler-add-stop">
+        ${placeSearchDl}
+        <input type="search" list="vm-ruler-places-dl" data-r-add-input placeholder="+ Добавить город по пути…">
+        <button type="button" class="vm-btn gold vm-btn-xs" data-r-add-btn title="Добавить город в маршрут"><i class="fa-solid fa-plus"></i> Добавить</button>
       </div>
       <div class="vm-field">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
@@ -952,11 +1100,10 @@ export function createRulerController(map, cardEl, ctx) {
         <div class="vm-stat-box"><small>В пути (${escHtml(mod.seasonLabel)}, ×${(mod.mult * reliefMult).toFixed(2)})</small><b>${daysLabel}</b></div>
       </div>
       ${elev ? renderElevationProfileSvg(elev, { isNaval }) : ""}
-      ${roadNames.length ? `<div style="font-size:11px;color:var(--vm-dim)">Тракты: ${escHtml(roadNames.join(" → "))}</div>` : `<div style="font-size:11px;color:var(--vm-dim)">Кликайте по карте (прилипает к городам) или выберите А → Б.</div>`}
+      ${roadNames.length ? `<div style="font-size:11px;color:var(--vm-dim)">Тракты: ${escHtml(roadNames.join(" → "))}</div>` : ""}
       ${warns.length ? `<div class="vm-warnings">${warns.map(w => `<div class="vm-warn-pill"><i class="fa-solid fa-triangle-exclamation"></i><span>${escHtml(w)}</span></div>`).join("")}</div>` : ""}
       <div class="vm-link-row">
-        <button type="button" class="vm-btn" data-r-route><i class="fa-solid fa-route"></i> Автомаршрут</button>
-        <button type="button" class="vm-btn" data-r-undo><i class="fa-solid fa-rotate-left"></i> Назад</button>
+        <button type="button" class="vm-btn" data-r-undo title="Убрать последнюю остановку"><i class="fa-solid fa-rotate-left"></i> Назад</button>
         <button type="button" class="vm-btn" data-r-clear><i class="fa-solid fa-eraser"></i> Сброс</button>
         ${points.length >= 2 || partyPos ? `<button type="button" class="vm-btn gold" data-r-encounter title="Сгенерировать дорожное событие по биому, сезону и погоде маршрута"><i class="fa-solid fa-dice-d20"></i> Встреча</button>` : ""}
       </div>
@@ -1063,15 +1210,112 @@ export function createRulerController(map, cardEl, ctx) {
       </div>
     `;
 
-    cardEl.querySelector("[data-r-from]").value = fromPlaceId;
-    cardEl.querySelector("[data-r-to]").value = toPlaceId;
-
     cardEl.querySelector("[data-r-close]").onclick = () => api.setActive(false);
-    cardEl.querySelector("[data-r-from]").onchange = e => { fromPlaceId = e.target.value; if (fromPlaceId && toPlaceId) api.runAutoRoute(); };
-    cardEl.querySelector("[data-r-to]").onchange = e => { toPlaceId = e.target.value; if (fromPlaceId && toPlaceId) api.runAutoRoute(); };
-    cardEl.querySelector("[data-r-pace]").onchange = e => { paceKey = e.target.value; if (fromPlaceId && toPlaceId) api.runAutoRoute(); else renderCard(); };
-    cardEl.querySelector("[data-r-route]").onclick = () => api.runAutoRoute();
-    cardEl.querySelector("[data-r-undo]").onclick = () => { points.pop(); roadNames = []; syncGeometry(); renderCard(); };
+
+    for (const btn of cardEl.querySelectorAll("[data-r-mode]")) {
+      btn.onclick = () => {
+        defaultLinkMode = btn.dataset.rMode === "straight" ? "straight" : "road";
+        for (let i = 1; i < stops.length; i++) stops[i].linkMode = defaultLinkMode;
+        if (stops.length) rebuildPointsFromStops();
+        renderCard();
+      };
+    }
+
+    cardEl.querySelector("[data-r-reverse]")?.addEventListener("click", () => {
+      if (stops.length < 2) return;
+      const legModes = stops.map(s => s.linkMode);
+      stops.reverse();
+      for (let i = 1; i < stops.length; i++) stops[i].linkMode = legModes[stops.length - i] ?? defaultLinkMode;
+      stops[0].linkMode = defaultLinkMode;
+      rebuildPointsFromStops();
+      renderCard();
+    });
+
+    for (const btn of cardEl.querySelectorAll("[data-r-toggle-leg]")) {
+      btn.onclick = () => {
+        const i = Number(btn.dataset.rToggleLeg);
+        if (!stops[i]) return;
+        stops[i].linkMode = stops[i].linkMode === "straight" ? "road" : "straight";
+        rebuildPointsFromStops();
+        renderCard();
+      };
+    }
+
+    for (const sel of cardEl.querySelectorAll("[data-r-stop-sel]")) {
+      sel.onchange = () => {
+        const i = Number(sel.dataset.rStopSel);
+        const pid = sel.value;
+        if (!stops[i] || !pid) return;
+        const p = places.find(x => x.id === pid);
+        if (!p) return;
+        const prevMode = stops[i].linkMode;
+        stops[i] = makeStopFromPlace(p, prevMode);
+        rebuildPointsFromStops();
+        renderCard();
+      };
+    }
+
+    for (const btn of cardEl.querySelectorAll("[data-r-stop-up]")) {
+      btn.onclick = () => {
+        const i = Number(btn.dataset.rStopUp);
+        if (i <= 0 || i >= stops.length) return;
+        [stops[i - 1], stops[i]] = [stops[i], stops[i - 1]];
+        rebuildPointsFromStops();
+        renderCard();
+      };
+    }
+
+    for (const btn of cardEl.querySelectorAll("[data-r-stop-down]")) {
+      btn.onclick = () => {
+        const i = Number(btn.dataset.rStopDown);
+        if (i < 0 || i >= stops.length - 1) return;
+        [stops[i], stops[i + 1]] = [stops[i + 1], stops[i]];
+        rebuildPointsFromStops();
+        renderCard();
+      };
+    }
+
+    for (const btn of cardEl.querySelectorAll("[data-r-stop-del]")) {
+      btn.onclick = () => {
+        const i = Number(btn.dataset.rStopDel);
+        if (i < 0 || i >= stops.length) return;
+        stops.splice(i, 1);
+        rebuildPointsFromStops();
+        renderCard();
+      };
+    }
+
+    const addInput = cardEl.querySelector("[data-r-add-input]");
+    const tryAddPlaceByName = () => {
+      const q = String(addInput?.value ?? "").trim().toLowerCase();
+      if (!q) return;
+      const exact = places.find(p => p.ru.trim().toLowerCase() === q)
+        ?? places.find(p => p.ru.trim().toLowerCase().startsWith(q))
+        ?? places.find(p => p.ru.trim().toLowerCase().includes(q));
+      if (!exact) {
+        ui.notifications?.info?.("Город не найден на карте.");
+        return;
+      }
+      stops.push(makeStopFromPlace(exact, defaultLinkMode));
+      rebuildPointsFromStops();
+      renderCard();
+    };
+    cardEl.querySelector("[data-r-add-btn]")?.addEventListener("click", tryAddPlaceByName);
+    addInput?.addEventListener("keydown", e => {
+      if (e.key === "Enter") { e.preventDefault(); tryAddPlaceByName(); }
+    });
+    addInput?.addEventListener("change", () => {
+      const q = String(addInput.value || "").trim().toLowerCase();
+      if (q && places.some(p => p.ru.trim().toLowerCase() === q)) tryAddPlaceByName();
+    });
+
+    cardEl.querySelector("[data-r-pace]").onchange = e => {
+      paceKey = e.target.value;
+      if (stops.length >= 2) rebuildPointsFromStops();
+      renderCard();
+    };
+    cardEl.querySelector("[data-r-route]")?.addEventListener("click", () => api.runAutoRoute());
+    cardEl.querySelector("[data-r-undo]").onclick = () => api.undo();
     cardEl.querySelector("[data-r-clear]").onclick = () => api.clear();
     cardEl.querySelector("[data-r-logch]")?.addEventListener("change", e => { logChronicle = !!e.target.checked; });
     cardEl.querySelector("[data-r-stopthreat]")?.addEventListener("change", e => { stopOnThreat = !!e.target.checked; });
@@ -1212,17 +1456,17 @@ export function createRulerController(map, cardEl, ctx) {
       let nearest = null;
       let bestKm = Infinity;
       for (const p of places) {
-        if (p.personal) continue;
+        if (p.personal || p.partyPin) continue;
         const d = haversineKm([pos.lng, pos.lat], [p.lng, p.lat]);
         if (d < bestKm) { bestKm = d; nearest = p; }
       }
-      if (nearest && bestKm <= 55) {
-        fromPlaceId = nearest.id;
-        if (toPlaceId) { api.runAutoRoute(); return; }
-      }
-      points = [[pos.lng, pos.lat]];
-      roadNames = [];
-      syncGeometry();
+      const startStop = (nearest && bestKm <= 55)
+        ? makeStopFromPlace(nearest, defaultLinkMode)
+        : { uid: nextUid(), placeId: "", label: pos.name || formatPointLabel([pos.lng, pos.lat]), coord: [Number(pos.lng), Number(pos.lat)], linkMode: defaultLinkMode };
+      if (stops.length >= 2) stops = [startStop, ...stops.slice(1)];
+      else if (stops.length === 1 && (stops[0].placeId !== startStop.placeId || haversineKm(stops[0].coord, startStop.coord) > 1)) stops = [startStop, stops[0]];
+      else stops = [startStop];
+      rebuildPointsFromStops();
       renderCard();
     });
 
@@ -1232,8 +1476,8 @@ export function createRulerController(map, cardEl, ctx) {
       paceKey = res.paceKey;
       const pObj = TRAVEL_PACES.find(p => p.key === paceKey);
       ui.notifications?.info?.(`Темп отряда: ${pObj?.label ?? paceKey} (${res.reason}).`);
-      if (fromPlaceId && toPlaceId) api.runAutoRoute();
-      else renderCard();
+      if (stops.length >= 2) rebuildPointsFromStops();
+      renderCard();
     });
 
     cardEl.querySelector("[data-r-journal]")?.addEventListener("click", () => {
@@ -1494,6 +1738,11 @@ export function createRulerController(map, cardEl, ctx) {
         if (threatStop) {
           // Оставляем остаток маршрута в линейке (и обновляем общий план пути, если он был опубликован!)
           points = threatStop.remaining;
+          if (threatStop.remaining?.length >= 2) {
+            const remStart = { uid: nextUid(), placeId: "", label: formatPointLabel(threatStop.remaining[0]), coord: [...threatStop.remaining[0]], linkMode: defaultLinkMode };
+            const remEnd = stops.length >= 2 ? stops[stops.length - 1] : { uid: nextUid(), placeId: "", label: formatPointLabel(threatStop.remaining.at(-1)), coord: [...threatStop.remaining.at(-1)], linkMode: defaultLinkMode };
+            stops = [remStart, remEnd];
+          }
           syncGeometry();
           if (!isUnitMarch && getPlannedRoute(mapId)) {
             const remPayload = buildPlannedRoutePayload(mapId);
@@ -1535,9 +1784,17 @@ export function createRulerController(map, cardEl, ctx) {
       if (!active) {
         if (liveShareTimer) { clearTimeout(liveShareTimer); liveShareTimer = 0; }
         liveSharePlan = false;
+        stops = [];
         points = [];
         roadNames = [];
+        fromPlaceId = "";
+        toPlaceId = "";
         marchTarget = null;
+        if (draggingStopIdx >= 0) {
+          draggingStopIdx = -1;
+          map.dragPan?.enable?.();
+          map.getCanvas().style.cursor = "";
+        }
         syncGeometry();
       }
       renderCard();
@@ -1563,15 +1820,16 @@ export function createRulerController(map, cardEl, ctx) {
         const d = haversineKm([Number(fresh.lng), Number(fresh.lat)], [p.lng, p.lat]);
         if (d < bestKm) { bestKm = d; nearest = p; }
       }
-      fromPlaceId = (nearest && bestKm <= 55) ? nearest.id : "";
-      toPlaceId = "";
-      points = [[Number(fresh.lng), Number(fresh.lat)]];
-      roadNames = [];
+      const startStop = (nearest && bestKm <= 55)
+        ? makeStopFromPlace(nearest, defaultLinkMode)
+        : { uid: nextUid(), placeId: "", label: fresh.name || formatPointLabel([Number(fresh.lng), Number(fresh.lat)]), coord: [Number(fresh.lng), Number(fresh.lat)], linkMode: defaultLinkMode };
+      stops = [startStop];
       lastJourney = null;
-      syncGeometry();
+      rebuildPointsFromStops();
       renderCard();
     },
     clear() {
+      stops = [];
       points = [];
       fromPlaceId = "";
       toPlaceId = "";
@@ -1581,26 +1839,30 @@ export function createRulerController(map, cardEl, ctx) {
       renderCard();
     },
     addPoint(lng, lat) {
-      // Прилипание к ближайшему видимому поселению в пределах 16 px
-      const clickPx = map.project([lng, lat]);
-      let snapped = [Number(lng.toFixed(4)), Number(lat.toFixed(4))];
-      for (const p of getAllVisiblePlaces(ctx.mapId())) {
-        const px = map.project([p.lng, p.lat]);
-        if (Math.hypot(px.x - clickPx.x, px.y - clickPx.y) <= 16) {
-          snapped = [p.lng, p.lat];
-          break;
-        }
+      if (Date.now() < dragCooldownUntil) return;
+      const stop = makeStopFromCoord(lng, lat);
+      const last = stops[stops.length - 1];
+      if (last && ((stop.placeId && last.placeId === stop.placeId) || haversineKm(last.coord, stop.coord) < 0.8)) {
+        return;
       }
-      points.push(snapped);
-      roadNames = [];
-      syncGeometry();
+      stops.push(stop);
+      rebuildPointsFromStops();
       renderCard();
     },
     routeBetween(aId, bId) {
-      fromPlaceId = aId;
-      toPlaceId = bId;
+      const places = getAllVisiblePlaces(ctx.mapId());
+      const pA = places.find(p => p.id === aId);
+      const pB = places.find(p => p.id === bId);
       active = true;
       ctx.onRulerToggled?.(true);
+      if (pA && pB) {
+        stops = [makeStopFromPlace(pA, defaultLinkMode), makeStopFromPlace(pB, defaultLinkMode)];
+        rebuildPointsFromStops();
+        renderCard();
+        return;
+      }
+      fromPlaceId = aId;
+      toPlaceId = bId;
       api.runAutoRoute();
     },
     routeFromPartyTo(lng, lat, targetPlaceId = "") {
@@ -1611,36 +1873,40 @@ export function createRulerController(map, cardEl, ctx) {
       const places = getAllVisiblePlaces(mapId);
       active = true;
       ctx.onRulerToggled?.(true);
+      const endPlace = targetPlaceId ? places.find(p => p.id === targetPlaceId) : null;
+      const endStop = endPlace
+        ? makeStopFromPlace(endPlace, defaultLinkMode)
+        : makeStopFromCoord(lng, lat, places, defaultLinkMode);
       if (pos) {
-        let startId = "";
+        let nearest = null;
         let best = Infinity;
         for (const p of places) {
           if (p.personal || p.partyPin) continue;
           const d = haversineKm([pos.lng, pos.lat], [p.lng, p.lat]);
-          if (d < best) { best = d; startId = p.id; }
+          if (d < best) { best = d; nearest = p; }
         }
-        if (startId && best <= 55 && targetPlaceId) {
-          fromPlaceId = startId;
-          toPlaceId = targetPlaceId;
-          api.runAutoRoute();
-          return;
-        }
-        fromPlaceId = "";
-        toPlaceId = targetPlaceId || "";
-        points = [[pos.lng, pos.lat], [Number(lng.toFixed(4)), Number(lat.toFixed(4))]];
-        roadNames = [];
-        syncGeometry();
+        const startStop = (nearest && best <= 55)
+          ? makeStopFromPlace(nearest, defaultLinkMode)
+          : { uid: nextUid(), placeId: "", label: pos.name || formatPointLabel([pos.lng, pos.lat]), coord: [pos.lng, pos.lat], linkMode: defaultLinkMode };
+        stops = [startStop, endStop];
+        rebuildPointsFromStops();
         renderCard();
         return;
       }
-      points = [[Number(lng.toFixed(4)), Number(lat.toFixed(4))]];
-      roadNames = [];
-      syncGeometry();
+      stops = [endStop];
+      rebuildPointsFromStops();
       renderCard();
     },
     runAutoRoute() {
+      if (stops.length >= 2) {
+        for (let i = 1; i < stops.length; i++) stops[i].linkMode = "road";
+        defaultLinkMode = "road";
+        rebuildPointsFromStops();
+        renderCard();
+        return;
+      }
       if (!fromPlaceId || !toPlaceId) {
-        ui.notifications?.info?.("Выберите города «Откуда» и «Куда» для автомаршрута.");
+        ui.notifications?.info?.("Добавьте минимум две остановки или кликните по двум городам на карте.");
         return;
       }
       const res = findRoute(fromPlaceId, toPlaceId, paceKey, ctx.mapId());
@@ -1650,12 +1916,13 @@ export function createRulerController(map, cardEl, ctx) {
       syncGeometry();
       renderCard();
     },
-    count: () => points.length,
+    count: () => stops.length || points.length,
+    getStops: () => stops.map(s => ({ ...s, coord: [...s.coord] })),
     undo() {
-      if (!points.length) return false;
-      points.pop();
-      roadNames = [];
-      syncGeometry();
+      if (!stops.length && !points.length) return false;
+      if (stops.length) stops.pop();
+      else points.pop();
+      rebuildPointsFromStops();
       renderCard();
       return true;
     },
@@ -1671,6 +1938,25 @@ export function createRulerController(map, cardEl, ctx) {
       roadNames = [...(plan.roadNames || [])];
       planColor = plan.color || "#5ed6b8";
       planTitle = plan.title || "";
+      const places = getAllVisiblePlaces(ctx.mapId());
+      if (Array.isArray(plan.stops) && plan.stops.length >= 2) {
+        stops = plan.stops.map(s => ({
+          uid: nextUid(),
+          placeId: s.placeId || "",
+          label: s.label || formatPointLabel(s.coord),
+          coord: [...s.coord],
+          linkMode: s.linkMode === "straight" ? "straight" : "road"
+        }));
+      } else if (points.length >= 2) {
+        const pA = fromPlaceId ? places.find(p => p.id === fromPlaceId) : null;
+        const pB = toPlaceId ? places.find(p => p.id === toPlaceId) : null;
+        stops = [
+          pA ? makeStopFromPlace(pA, "road") : { uid: nextUid(), placeId: "", label: formatPointLabel(points[0]), coord: [...points[0]], linkMode: "road" },
+          pB ? makeStopFromPlace(pB, "road") : { uid: nextUid(), placeId: "", label: formatPointLabel(points[points.length - 1]), coord: [...points[points.length - 1]], linkMode: "road" }
+        ];
+      } else {
+        stops = [];
+      }
       ctx.onRulerToggled?.(true);
       syncGeometry();
       renderCard();
@@ -1688,6 +1974,17 @@ export function createRulerController(map, cardEl, ctx) {
       toPlaceId = prop.toPlaceId || "";
       roadNames = [...(prop.roadNames || [])];
       planTitle = (prop.from && prop.to) ? `${prop.from} → ${prop.to}` : (prop.to || prop.from || "");
+      const places = getAllVisiblePlaces(ctx.mapId());
+      if (points.length >= 2) {
+        const pA = fromPlaceId ? places.find(p => p.id === fromPlaceId) : null;
+        const pB = toPlaceId ? places.find(p => p.id === toPlaceId) : null;
+        stops = [
+          pA ? makeStopFromPlace(pA, "road") : { uid: nextUid(), placeId: "", label: formatPointLabel(points[0]), coord: [...points[0]], linkMode: "road" },
+          pB ? makeStopFromPlace(pB, "road") : { uid: nextUid(), placeId: "", label: formatPointLabel(points[points.length - 1]), coord: [...points[points.length - 1]], linkMode: "road" }
+        ];
+      } else {
+        stops = [];
+      }
       ctx.onRulerToggled?.(true);
       syncGeometry();
       renderCard();
@@ -1710,6 +2007,66 @@ export function createRulerController(map, cardEl, ctx) {
       if (active) renderCard();
     }
   };
+
+  // Интерактивное перетаскивание и удаление узлов прямо на карте
+  map.on("mouseenter", "vm-ruler-pts", () => {
+    if (active && draggingStopIdx < 0) map.getCanvas().style.cursor = "grab";
+  });
+  map.on("mouseleave", "vm-ruler-pts", () => {
+    if (draggingStopIdx < 0) map.getCanvas().style.cursor = "";
+  });
+  map.on("mousedown", "vm-ruler-pts", e => {
+    if (!active || e.originalEvent?.button !== 0) return;
+    const idx = Number(e.features?.[0]?.properties?.stopIndex);
+    if (!Number.isInteger(idx) || idx < 0 || idx >= stops.length) return;
+    e.preventDefault?.();
+    draggingStopIdx = idx;
+    map.dragPan?.disable?.();
+    map.getCanvas().style.cursor = "grabbing";
+  });
+  map.on("mousemove", e => {
+    if (draggingStopIdx < 0 || draggingStopIdx >= stops.length) return;
+    const coord = [Number(e.lngLat.lng.toFixed(4)), Number(e.lngLat.lat.toFixed(4))];
+    stops[draggingStopIdx].coord = coord;
+    stops[draggingStopIdx].placeId = "";
+    stops[draggingStopIdx].label = formatPointLabel(coord);
+    points = stops.map(s => [...s.coord]);
+    syncGeometry();
+  });
+  const finishStopDrag = e => {
+    if (draggingStopIdx < 0) return;
+    const idx = draggingStopIdx;
+    draggingStopIdx = -1;
+    dragCooldownUntil = Date.now() + 260;
+    map.dragPan?.enable?.();
+    map.getCanvas().style.cursor = "";
+    if (stops[idx] && e?.lngLat) {
+      const prevMode = stops[idx].linkMode;
+      stops[idx] = makeStopFromCoord(e.lngLat.lng, e.lngLat.lat, null, prevMode);
+    }
+    rebuildPointsFromStops();
+    renderCard();
+  };
+  map.on("mouseup", finishStopDrag);
+  window.addEventListener("mouseup", () => {
+    if (draggingStopIdx < 0) return;
+    draggingStopIdx = -1;
+    dragCooldownUntil = Date.now() + 260;
+    map.dragPan?.enable?.();
+    map.getCanvas().style.cursor = "";
+    rebuildPointsFromStops();
+    renderCard();
+  }, ctx?.signal ? { signal: ctx.signal } : undefined);
+  map.on("contextmenu", "vm-ruler-pts", e => {
+    if (!active) return;
+    const idx = Number(e.features?.[0]?.properties?.stopIndex);
+    if (!Number.isInteger(idx) || idx < 0 || idx >= stops.length) return;
+    e.preventDefault?.();
+    dragCooldownUntil = Date.now() + 200;
+    stops.splice(idx, 1);
+    rebuildPointsFromStops();
+    renderCard();
+  });
 
   return api;
 }

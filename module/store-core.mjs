@@ -100,6 +100,15 @@ export function registerSettings() {
     type: Object,
     default: {}
   });
+
+  // Живая синхронизация личных меток игроков (ведущий видит все, игрок — свои)
+  Hooks.on("updateUser", (user, diff) => {
+    if (!user) return;
+    if (!isGM() && user.id !== game.user?.id) return;
+    if (foundry.utils.hasProperty(diff, `flags.${MOD_ID}.personalPins`)) {
+      emitStoreChange("personalPins");
+    }
+  });
 }
 
 /* ------------------------------ Пользовательские настройки вида и срезы ------------------------------ */
@@ -269,9 +278,9 @@ function recordSliceHistory(key, mapId, before, after, customLabel = null) {
   notifyHistoryChange();
 }
 
-export function recordPersonalPinsHistory(mapId, before, after) {
+export function recordPersonalPinsHistory(mapId, before, after, ownerId = null) {
   if (applyingHistoryDepth > 0) return;
-  undoStack.push({ kind: "personalPins", mapId, label: SLICE_UNDO_LABELS.personalPins, before, after, ts: Date.now() });
+  undoStack.push({ kind: "personalPins", mapId, ownerId, label: SLICE_UNDO_LABELS.personalPins, before, after, ts: Date.now() });
   if (undoStack.length > HISTORY_MAX) undoStack.shift();
   redoStack.length = 0;
   notifyHistoryChange();
@@ -315,9 +324,11 @@ async function applyHistoryEntry(entry, direction) {
   applyingHistoryDepth++;
   try {
     if (entry.kind === "personalPins") {
-      const all = foundry.utils.deepClone(game.user.getFlag(MOD_ID, "personalPins") ?? {});
+      const targetUser = (entry.ownerId && isGM() ? game.users?.get(entry.ownerId) : null) ?? game.user;
+      if (!targetUser) return;
+      const all = foundry.utils.deepClone(targetUser.getFlag(MOD_ID, "personalPins") ?? {});
       all[entry.mapId] = foundry.utils.deepClone(useBefore ? entry.before : entry.after);
-      await game.user.setFlag(MOD_ID, "personalPins", all);
+      await targetUser.setFlag(MOD_ID, "personalPins", all);
       emitStoreChange("personalPins");
       return;
     }

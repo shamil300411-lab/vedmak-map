@@ -310,6 +310,10 @@ export function bindContextMenu(m, host) {
   m.on("contextmenu", e => {
     const { ctxMenuEl, stageEl } = host.getDom();
     if (!ctxMenuEl || host.getMode() === "edit-geom") return;
+    if (host.getRuler?.()?.isActive?.() && safeQueryFeatures(m, e.point, ["vm-ruler-pts"]).length) {
+      e.preventDefault();
+      return;
+    }
     e.preventDefault();
     host.hideHoverTip();
 

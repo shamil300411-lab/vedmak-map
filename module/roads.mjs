@@ -1144,23 +1144,20 @@ export function refreshRoadsLayer(map, mapId = DEFAULT_MAP_ID) {
 }
 
 /**
- * Алгоритм Дейкстры для поиска маршрута А → Б по графу трактов и морских путей.
- * Возвращает { coords, distanceKm, roadNames, viaNetwork }.
+ * Внутренний поиск по графу трактов/морей между произвольными точками или узлами поселений.
  */
-export function findRoute(fromId, toId, paceKey = "ride", mapId = DEFAULT_MAP_ID) {
+function runRoadDijkstra(startCoord, goalCoord, { fromId = "", toId = "", paceKey = "ride", mapId = DEFAULT_MAP_ID } = {}) {
   const places = getAllVisiblePlaces(mapId);
-  const start = places.find(p => p.id === fromId);
-  const goal = places.find(p => p.id === toId);
-  if (!start || !goal) return null;
-  if (fromId === toId) {
-    return { coords: [[start.lng, start.lat]], distanceKm: 0, roadNames: [], viaNetwork: true };
+  const startPlace = fromId ? places.find(p => p.id === fromId) : null;
+  const goalPlace = toId ? places.find(p => p.id === toId) : null;
+  const sPt = startPlace ? [Number(startPlace.lng), Number(startPlace.lat)] : startCoord;
+  const gPt = goalPlace ? [Number(goalPlace.lng), Number(goalPlace.lat)] : goalCoord;
+  if (!Array.isArray(sPt) || !Array.isArray(gPt)) return null;
+  if ((fromId && fromId === toId) || haversineKm(sPt, gPt) < 0.5) {
+    return { coords: [sPt], distanceKm: 0, roadNames: [], viaNetwork: true };
   }
 
   const roads = getVisibleRoads(mapId);
-  const allowSea = paceKey === "ship";
-  const allowLand = paceKey !== "ship" || true; // корабль может выйти из ближайшего порта, а пеший не плывёт без переправы
-
-  // Строим граф узлов: [lng, lat] по округлённому ключу + явные узлы поселений
   const nodes = new Map();
   const adj = new Map();
   const addNode = (key, coord) => {
@@ -1178,9 +1175,6 @@ export function findRoute(fromId, toId, paceKey = "ride", mapId = DEFAULT_MAP_ID
 
   for (const rd of roads) {
     const isSea = rd.kind === "sea";
-    if (isSea && !allowSea) {
-      // Для наземных темпов море допускается только с высоким штрафом (паром/фрахт), чтобы добраться до Скеллиге и Офира
-    }
     const baseMult = isSea ? (paceKey === "ship" ? 0.55 : 2.2) : (rd.kind === "highway" ? 0.92 : rd.kind === "pass" ? 1.45 : 1.05);
     const terrainMult = isSea ? 1.0
       : rd.env === "alpine_snow" ? 1.42
@@ -1193,7 +1187,6 @@ export function findRoute(fromId, toId, paceKey = "ride", mapId = DEFAULT_MAP_ID
     const pts = rd.coords;
     if (!pts || pts.length < 2) continue;
 
-    // Сэмплируем точки дороги для быстрого графа + привязываем к ближайшим поселениям
     const step = Math.max(1, Math.floor(pts.length / 18));
     const sampled = [];
     for (let i = 0; i < pts.length; i += step) sampled.push(pts[i]);
@@ -1202,7 +1195,6 @@ export function findRoute(fromId, toId, paceKey = "ride", mapId = DEFAULT_MAP_ID
     const nodeKeys = [];
     for (let i = 0; i < sampled.length; i++) {
       const c = sampled[i];
-      // Прилипаем к поселению в пределах 18 км
       let bestP = null, bestD = 18;
       for (const p of places) {
         const d = haversineKm(c, [p.lng, p.lat]);
@@ -1223,7 +1215,7 @@ export function findRoute(fromId, toId, paceKey = "ride", mapId = DEFAULT_MAP_ID
     }
   }
 
-  // Лёгкие локальные связки бездорожьем для поселений в радиусе 140 км (чтобы граф всегда был связным)
+  // Лёгкие локальные связки бездорожьем для поселений в радиусе 240 км
   for (const p of places) {
     const pk = `p:${p.id}`;
     if ((adj.get(pk)?.length ?? 0) === 0) {
@@ -1237,8 +1229,25 @@ export function findRoute(fromId, toId, paceKey = "ride", mapId = DEFAULT_MAP_ID
     }
   }
 
-  // Дейкстра с бинарной мин-кучей O((V + E) log V) вместо sort()+shift() на каждом шаге
-  const startKey = `p:${start.id}`, goalKey = `p:${goal.id}`;
+  const attachPointNode = (nodeKey, coord) => {
+    addNode(nodeKey, coord);
+    const ranked = [];
+    for (const [k, c] of nodes) {
+      if (k === nodeKey || k === "__start__" || k === "__goal__" || (adj.get(k)?.length ?? 0) === 0) continue;
+      const d = haversineKm(coord, c);
+      if (d <= 240) ranked.push({ k, c, d });
+    }
+    ranked.sort((a, b) => a.d - b.d);
+    for (const hit of ranked.slice(0, 2)) {
+      addEdge(nodeKey, hit.k, hit.d * 1.35, hit.d, hit.d > 14 ? "Подход к тракту" : "", [coord, hit.c]);
+    }
+  };
+
+  let startKey = startPlace ? `p:${startPlace.id}` : "__start__";
+  let goalKey = goalPlace ? `p:${goalPlace.id}` : "__goal__";
+  if (!startPlace) attachPointNode(startKey, sPt);
+  if (!goalPlace) attachPointNode(goalKey, gPt);
+
   const dist = new Map([[startKey, 0]]);
   const prev = new Map();
   const visited = new Set();
@@ -1291,9 +1300,9 @@ export function findRoute(fromId, toId, paceKey = "ride", mapId = DEFAULT_MAP_ID
   }
 
   if (!prev.has(goalKey)) {
-    const direct = haversineKm([start.lng, start.lat], [goal.lng, goal.lat]);
+    const direct = haversineKm(sPt, gPt);
     return {
-      coords: [[start.lng, start.lat], [goal.lng, goal.lat]],
+      coords: [sPt, gPt],
       distanceKm: direct,
       roadNames: ["Прямой переход"],
       viaNetwork: false
@@ -1321,6 +1330,23 @@ export function findRoute(fromId, toId, paceKey = "ride", mapId = DEFAULT_MAP_ID
     }
   }
   return { coords, distanceKm: totalKm, roadNames: [...names], viaNetwork: true };
+}
+
+/**
+ * Алгоритм Дейкстры для поиска маршрута А → Б по графу трактов и морских путей.
+ * Возвращает { coords, distanceKm, roadNames, viaNetwork }.
+ */
+export function findRoute(fromId, toId, paceKey = "ride", mapId = DEFAULT_MAP_ID) {
+  const places = getAllVisiblePlaces(mapId);
+  const start = places.find(p => p.id === fromId);
+  const goal = places.find(p => p.id === toId);
+  if (!start || !goal) return null;
+  return runRoadDijkstra([start.lng, start.lat], [goal.lng, goal.lat], { fromId, toId, paceKey, mapId });
+}
+
+/** Маршрут по сети дорог и морей между двумя произвольными точками карты (с опциональной привязкой к placeId). */
+export function findRouteBetweenPoints(startPt, goalPt, { fromId = "", toId = "", paceKey = "ride", mapId = DEFAULT_MAP_ID } = {}) {
+  return runRoadDijkstra(startPt, goalPt, { fromId, toId, paceKey, mapId });
 }
 
 /** Привязывает конечную точку тракта к воротам ближайшего поселения в радиусе maxKm (по умолчанию 28 км). */

@@ -70,12 +70,51 @@ function isPointFoggedLite(lng, lat, mapId, preFog = null, preTokens = null) {
   return fogged;
 }
 
+function readLitePersonalPins(mapId) {
+  const gm = isGM();
+  const curId = game.user?.id ?? "";
+  if (!gm) {
+    const raw = game.user?.getFlag?.(MOD_ID, "personalPins")?.[mapId];
+    const list = Array.isArray(raw) ? raw : [];
+    return list.map(pin => ({
+      ...pin,
+      ru: pin.ru ?? pin.name ?? "Моя метка",
+      tier: 4,
+      personal: true,
+      partyPin: false,
+      ownerId: curId,
+      ownerName: game.user?.name ?? "",
+      foreignPersonal: false
+    }));
+  }
+  const out = [];
+  for (const u of (game.users ?? (game.user ? [game.user] : []))) {
+    const raw = u?.getFlag?.(MOD_ID, "personalPins")?.[mapId];
+    if (!Array.isArray(raw)) continue;
+    for (const pin of raw) {
+      out.push({
+        ...pin,
+        ru: pin.ru ?? pin.name ?? "Моя метка",
+        tier: 4,
+        personal: true,
+        partyPin: false,
+        ownerId: u.id,
+        ownerName: u.name ?? "",
+        foreignPersonal: u.id !== curId
+      });
+    }
+  }
+  return out;
+}
+
 function getLiteVisiblePlaces(mapId, canonPlaces) {
   const gm = isGM();
   const fog = gm ? null : peekMapSlice("fog", mapId);
   const tokens = (!gm && fog?.enabled && fog.autoParty !== false) ? peekMapSlice("tokens", mapId) : null;
   const overrides = peekMapSlice("placesOverrides", mapId) || {};
   const custom = peekMapSlice("customPlaces", mapId) || [];
+  const partyPins = peekMapSlice("partyPins", mapId) || [];
+  const personalPins = readLitePersonalPins(mapId);
   const out = [];
   if (mapId === DEFAULT_MAP_ID && Array.isArray(canonPlaces)) {
     for (let i = 0; i < canonPlaces.length; i++) {
@@ -95,6 +134,17 @@ function getLiteVisiblePlaces(mapId, canonPlaces) {
       if (!gm && isPointFoggedLite(Number(item.lng), Number(item.lat), mapId, fog, tokens)) continue;
       out.push(gm ? item : sanitizeForUser(item));
     }
+  }
+  if (Array.isArray(partyPins)) {
+    for (let i = 0; i < partyPins.length; i++) {
+      const pp = partyPins[i];
+      if (!isVisibleToUser(pp)) continue;
+      if (!gm && isPointFoggedLite(Number(pp.lng), Number(pp.lat), mapId, fog, tokens)) continue;
+      out.push({ ...pp, ru: pp.ru ?? pp.name ?? "Метка партии", tier: 4, personal: false, partyPin: true });
+    }
+  }
+  for (let i = 0; i < personalPins.length; i++) {
+    out.push(personalPins[i]);
   }
   return out;
 }
@@ -174,14 +224,12 @@ export function findMapTargetByUuidOrName(mapId, { uuid = "", name = "", doc = n
         label: byPartyPin.ru ?? byPartyPin.name ?? "Метка партии"
       };
     }
-    const personalPins = game.user?.getFlag?.(MOD_ID, "personalPins")?.[mapId] || [];
-    const byPersonalPin = Array.isArray(personalPins)
-      ? personalPins.find(pin => Array.isArray(pin?.tomeUuids) && pin.tomeUuids.includes(uuid))
-      : null;
+    const personalPins = readLitePersonalPins(mapId);
+    const byPersonalPin = personalPins.find(pin => Array.isArray(pin?.tomeUuids) && pin.tomeUuids.includes(uuid)) ?? null;
     if (byPersonalPin) {
       return {
         kind: "place",
-        item: { ...byPersonalPin, ru: byPersonalPin.ru ?? byPersonalPin.name ?? "Моя метка", tier: 4, personal: true },
+        item: byPersonalPin,
         lng: byPersonalPin.lng,
         lat: byPersonalPin.lat,
         label: byPersonalPin.ru ?? byPersonalPin.name ?? "Моя метка"

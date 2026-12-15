@@ -135,16 +135,58 @@ export async function deletePlace(placeId, isCustom, mapId = DEFAULT_MAP_ID) {
 
 /* ------------------------------ Личные метки игроков («Мои метки») ------------------------------ */
 
+function resolvePersonalPinOwner(ownerId, pinId, mapId) {
+  if (isGM()) {
+    if (ownerId) {
+      const byOwner = game.users?.get?.(ownerId);
+      if (byOwner) return byOwner;
+    }
+    if (pinId) {
+      for (const u of (game.users ?? [])) {
+        const list = u?.getFlag?.(MOD_ID, "personalPins")?.[mapId];
+        if (Array.isArray(list) && list.some(x => x.id === pinId)) return u;
+      }
+    }
+  }
+  return game.user;
+}
+
 export function getPersonalPins(mapId = DEFAULT_MAP_ID) {
-  const all = game.user?.getFlag?.(MOD_ID, "personalPins") ?? {};
-  return foundry.utils.deepClone(all[mapId] ?? []);
+  const curId = game.user?.id ?? "";
+  if (!isGM()) {
+    const all = game.user?.getFlag?.(MOD_ID, "personalPins") ?? {};
+    const list = Array.isArray(all[mapId]) ? all[mapId] : [];
+    return foundry.utils.deepClone(list).map(pin => ({
+      ...pin,
+      ownerId: curId,
+      ownerName: game.user?.name ?? "",
+      foreignPersonal: false
+    }));
+  }
+  const out = [];
+  const users = [...(game.users ?? (game.user ? [game.user] : []))];
+  for (const u of users) {
+    const all = u?.getFlag?.(MOD_ID, "personalPins");
+    const list = all && Array.isArray(all[mapId]) ? all[mapId] : [];
+    for (const pin of list) {
+      out.push({
+        ...foundry.utils.deepClone(pin),
+        ownerId: u.id,
+        ownerName: u.name ?? "",
+        foreignPersonal: u.id !== curId
+      });
+    }
+  }
+  return out;
 }
 
 export async function upsertPersonalPin(pin, mapId = DEFAULT_MAP_ID) {
-  const all = foundry.utils.deepClone(game.user.getFlag(MOD_ID, "personalPins") ?? {});
+  const id = pin.id || `pin_${foundry.utils.randomID(8)}`;
+  const targetUser = resolvePersonalPinOwner(pin.ownerId, pin.id, mapId);
+  if (!targetUser) return null;
+  const all = foundry.utils.deepClone(targetUser.getFlag(MOD_ID, "personalPins") ?? {});
   const before = foundry.utils.deepClone(Array.isArray(all[mapId]) ? all[mapId] : []);
   const list = Array.isArray(all[mapId]) ? [...all[mapId]] : [];
-  const id = pin.id || `pin_${foundry.utils.randomID(8)}`;
   const rawStamp = String(pin.stamp || "med_camp");
   const entry = {
     id,
@@ -160,18 +202,25 @@ export async function upsertPersonalPin(pin, mapId = DEFAULT_MAP_ID) {
   if (idx >= 0) list[idx] = entry;
   else list.push(entry);
   all[mapId] = list;
-  await game.user.setFlag(MOD_ID, "personalPins", all);
-  recordPersonalPinsHistory(mapId, before, foundry.utils.deepClone(list));
+  await targetUser.setFlag(MOD_ID, "personalPins", all);
+  recordPersonalPinsHistory(mapId, before, foundry.utils.deepClone(list), targetUser.id);
   emitStoreChange("personalPins");
-  return entry;
+  return {
+    ...entry,
+    ownerId: targetUser.id,
+    ownerName: targetUser.name ?? "",
+    foreignPersonal: targetUser.id !== game.user?.id
+  };
 }
 
-export async function deletePersonalPin(pinId, mapId = DEFAULT_MAP_ID) {
-  const all = foundry.utils.deepClone(game.user.getFlag(MOD_ID, "personalPins") ?? {});
+export async function deletePersonalPin(pinId, mapId = DEFAULT_MAP_ID, ownerId = null) {
+  const targetUser = resolvePersonalPinOwner(ownerId, pinId, mapId);
+  if (!targetUser) return;
+  const all = foundry.utils.deepClone(targetUser.getFlag(MOD_ID, "personalPins") ?? {});
   const before = foundry.utils.deepClone(Array.isArray(all[mapId]) ? all[mapId] : []);
   all[mapId] = (all[mapId] ?? []).filter(x => x.id !== pinId);
-  await game.user.setFlag(MOD_ID, "personalPins", all);
-  recordPersonalPinsHistory(mapId, before, foundry.utils.deepClone(all[mapId]));
+  await targetUser.setFlag(MOD_ID, "personalPins", all);
+  recordPersonalPinsHistory(mapId, before, foundry.utils.deepClone(all[mapId]), targetUser.id);
   emitStoreChange("personalPins");
 }
 
@@ -645,6 +694,14 @@ export async function setPlannedRoute(route, mapId = DEFAULT_MAP_ID) {
     color: String(route.color || "#5ed6b8"),
     fromPlaceId: String(route.fromPlaceId || ""),
     toPlaceId: String(route.toPlaceId || ""),
+    stops: Array.isArray(route.stops)
+      ? route.stops.slice(0, 24).map(s => ({
+        placeId: String(s?.placeId || ""),
+        label: String(s?.label || ""),
+        coord: Array.isArray(s?.coord) && s.coord.length >= 2 ? [Number(Number(s.coord[0]).toFixed(4)), Number(Number(s.coord[1]).toFixed(4))] : null,
+        linkMode: s?.linkMode === "straight" ? "straight" : "road"
+      })).filter(s => s.coord)
+      : [],
     updatedAt: Date.now()
   };
   if (proposals.length) entry.proposals = proposals;
