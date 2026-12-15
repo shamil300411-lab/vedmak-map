@@ -213,13 +213,17 @@ export function installEvents(ins) {
   async function openHazardModal({ hazard = null, lng = 0, lat = 0 } = {}) {
     const journals = [...(game.journal ?? [])].sort((a, b) => a.name.localeCompare(b.name, "ru"));
     const worldMonsters = [...(game.actors ?? [])]
-      .filter(a => a.type === "monster")
+      .filter(a => a.type === "monster" && (a.system?.monsterClass !== "beast" || a.uuid === hazard?.monsterUuid))
       .map(a => ({ uuid: a.uuid, label: `[Мир] ${a.name}` }));
     const pack = game.packs?.get?.("vedmak.bestiary");
-    if (pack && (!pack.index || pack.index.size === 0)) {
-      try { await pack.getIndex({ fields: ["type"] }); } catch (err) { console.warn("vedmak-map | bestiary getIndex:", err); }
+    if (pack) {
+      try { await pack.getIndex({ fields: ["type", "system.monsterClass"] }); } catch (err) { console.warn("vedmak-map | bestiary getIndex:", err); }
     }
     const packMonsters = [...(pack?.index ?? [])]
+      .filter(e => {
+        const u = e.uuid || `Compendium.vedmak.bestiary.Actor.${e._id}`;
+        return e.system?.monsterClass !== "beast" || u === hazard?.monsterUuid;
+      })
       .map(e => ({ uuid: e.uuid || `Compendium.vedmak.bestiary.Actor.${e._id}`, label: e.name }))
       .sort((a, b) => a.label.localeCompare(b.label, "ru"));
     const allMonsters = [...worldMonsters, ...packMonsters];
