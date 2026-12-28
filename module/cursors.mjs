@@ -8,11 +8,12 @@
  */
 
 import {
-  DEFAULT_MAP_ID, escHtml, getViewPrefs, onCursorEvent, emitCursorMove, emitCursorLeave
+  DEFAULT_MAP_ID, escHtml, getViewPrefs, onCursorEvent, emitCursorMove, emitCursorLeave, hasRemoteMapPeers
 } from "./store.mjs";
 
-const EMIT_INTERVAL_MS = 36;   // ~28 Гц ровного потока (~1.4 КБ/с на активного игрока)
-const INTERP_DELAY_MS = 65;    // Компактный джиттер-буфер: гасит сетевой джиттер при минимальном отклике!
+const EMIT_INTERVAL_MS = 75;   // ~13 Гц поток только при наличии других зрителей карты (гасит сетевой шторм!)
+const INTERP_DELAY_MS = 95;    // Джиттер-буфер для сглаживания на 60–240 Гц
+const MIN_DELTA_DEG = 0.0008;  // Игнорируем субпиксельный тремор мыши
 const IDLE_FADE_MS = 4500;     // Плавное исчезновение после 4.5 с покоя
 const IDLE_REMOVE_MS = 5200;
 
@@ -280,11 +281,18 @@ export function createLiveCursorsController(map, stageEl, ctx) {
 
   function flushEmit() {
     flushTimer = 0;
-    if (!isEnabled() || !ctx.isOpen?.()) return;
+    if (!isEnabled() || !ctx.isOpen?.() || !hasRemoteMapPeers()) {
+      sentActive = false;
+      return;
+    }
     if (!Number.isFinite(pendingLng) || !Number.isFinite(pendingLat)) return;
-    if (pendingLng === lastSentLng && pendingLat === lastSentLat) return;
+    if (Number.isFinite(lastSentLng)
+      && Math.abs(pendingLng - lastSentLng) < MIN_DELTA_DEG
+      && Math.abs(pendingLat - lastSentLat) < MIN_DELTA_DEG) {
+      return;
+    }
     const now = performance.now();
-    const dt = lastEmitTs ? Math.max(16, Math.min(200, now - lastEmitTs)) : EMIT_INTERVAL_MS;
+    const dt = lastEmitTs ? Math.max(20, Math.min(240, now - lastEmitTs)) : EMIT_INTERVAL_MS;
     lastEmitTs = now;
     lastSentLng = pendingLng;
     lastSentLat = pendingLat;
@@ -299,7 +307,7 @@ export function createLiveCursorsController(map, stageEl, ctx) {
   }
 
   const onMouseMove = e => {
-    if (!isEnabled() || !ctx.isOpen?.()) return;
+    if (!isEnabled() || !ctx.isOpen?.() || !hasRemoteMapPeers()) return;
     if (isUi(e.target)) {
       if (sentActive) notifyLeave();
       return;

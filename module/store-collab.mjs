@@ -30,6 +30,27 @@ function clampCoord(lng, lat, digits = 4) {
 const pingListeners = new Set();
 const syncViewListeners = new Set();
 const cursorListeners = new Set();
+const remoteMapPeers = new Set();
+let localMapOpen = false;
+let presenceHookBound = false;
+
+export function hasRemoteMapPeers() {
+  if (!remoteMapPeers.size) return false;
+  for (const uid of remoteMapPeers) {
+    if (!game.users?.get?.(uid)?.active) remoteMapPeers.delete(uid);
+  }
+  return remoteMapPeers.size > 0;
+}
+
+export function setLocalMapOpen(open) {
+  const next = !!open;
+  if (localMapOpen === next) return;
+  localMapOpen = next;
+  if (!localMapOpen) remoteMapPeers.clear();
+  const hasOtherUsers = !!game.users?.some?.(u => u.active && !u.isSelf);
+  if (!hasOtherUsers) return;
+  game.socket?.emit?.(SOCKET_NAME, { op: "mapPresence", open: localMapOpen, wantReply: localMapOpen });
+}
 
 export function onMapPing(fn) {
   pingListeners.add(fn);
@@ -445,27 +466,23 @@ export function onCursorEvent(fn) {
   return () => cursorListeners.delete(fn);
 }
 
-export function emitCursorMove({ lng, lat, dt = 40, mapId = DEFAULT_MAP_ID, mode = "browse" } = {}) {
-  if (!Number.isFinite(Number(lng)) || !Number.isFinite(Number(lat)) || !game.user?.id) return;
+export function emitCursorMove({ lng, lat, dt = 75, mapId = DEFAULT_MAP_ID, mode = "browse" } = {}) {
+  if (!hasRemoteMapPeers() || !Number.isFinite(Number(lng)) || !Number.isFinite(Number(lat)) || !game.user?.id) return;
   game.socket?.emit?.(SOCKET_NAME, {
     op: "cursorMove",
     mapId,
-    lng: Number(Number(lng).toFixed(5)),
-    lat: Number(Number(lat).toFixed(5)),
-    dt: Math.max(16, Math.min(200, Math.round(Number(dt) || 40))),
-    mode: String(mode || "browse").slice(0, 24),
-    userId: game.user.id,
-    userName: game.user.name || (isGM() ? "Ведущий" : "Игрок"),
-    color: String(game.user.color?.css || game.user.color || "#e8c06c")
+    lng: Number(Number(lng).toFixed(4)),
+    lat: Number(Number(lat).toFixed(4)),
+    dt: Math.max(20, Math.min(240, Math.round(Number(dt) || 75))),
+    mode: String(mode || "browse").slice(0, 16)
   });
 }
 
 export function emitCursorLeave({ mapId = DEFAULT_MAP_ID } = {}) {
-  if (!game.user?.id) return;
+  if (!hasRemoteMapPeers() || !game.user?.id) return;
   game.socket?.emit?.(SOCKET_NAME, {
     op: "cursorLeave",
-    mapId,
-    userId: game.user.id
+    mapId
   });
 }
 
@@ -508,9 +525,33 @@ function safeMapId(raw) {
 }
 
 export function registerSocketHandler() {
+  if (!presenceHookBound && globalThis.Hooks?.on) {
+    presenceHookBound = true;
+    Hooks.on("userConnected", (u, connected) => {
+      if (!connected && u?.id) remoteMapPeers.delete(u.id);
+    });
+  }
   game.socket.on(SOCKET_NAME, async (msg, senderUserId) => {
     if (!msg) return;
     const sender = game.users.get(senderUserId || "") ?? null;
+    if (msg.op === "mapPresence") {
+      if (!sender || sender.id === game.user?.id) return;
+      if (msg.open) {
+        remoteMapPeers.add(sender.id);
+        if (msg.wantReply && localMapOpen) {
+          game.socket?.emit?.(SOCKET_NAME, { op: "mapPresence", open: true });
+        }
+      } else {
+        remoteMapPeers.delete(sender.id);
+        if (cursorListeners.size) {
+          const cur = { op: "cursorLeave", userId: sender.id };
+          for (const fn of cursorListeners) {
+            try { fn(cur); } catch (err) { console.error(`${MOD_ID} | cursor listener error:`, err); }
+          }
+        }
+      }
+      return;
+    }
     // Живые пинги и синхронизация камеры ведущего приходят ВСЕМ клиентам
     if (msg.op === "mapPing") {
       if (!sender) return;
@@ -553,15 +594,17 @@ export function registerSocketHandler() {
     if (msg.op === "cursorMove" || msg.op === "cursorLeave") {
       if (!sender || sender.id === game.user?.id) return;
       if (msg.op === "cursorMove") {
-        const pt = clampCoord(msg.lng, msg.lat, 5);
+        remoteMapPeers.add(sender.id);
+        if (!localMapOpen || !cursorListeners.size) return;
+        const pt = clampCoord(msg.lng, msg.lat, 4);
         if (!pt) return;
         const cur = {
           op: "cursorMove",
           mapId: msg.mapId,
           lng: pt[0],
           lat: pt[1],
-          dt: Math.max(16, Math.min(200, Math.round(Number(msg.dt) || 40))),
-          mode: String(msg.mode || "browse").slice(0, 24),
+          dt: Math.max(20, Math.min(240, Math.round(Number(msg.dt) || 75))),
+          mode: String(msg.mode || "browse").slice(0, 16),
           userId: sender.id,
           userName: String(sender.name || (sender.isGM ? "Ведущий" : "Игрок")).slice(0, 60),
           color: String(sender.color?.css || sender.color || "#e8c06c").slice(0, 32)
@@ -571,6 +614,7 @@ export function registerSocketHandler() {
         }
         return;
       }
+      if (!cursorListeners.size) return;
       const cur = { op: "cursorLeave", mapId: msg.mapId, userId: sender.id };
       for (const fn of cursorListeners) {
         try { fn(cur); } catch (err) { console.error(`${MOD_ID} | cursor listener error:`, err); }

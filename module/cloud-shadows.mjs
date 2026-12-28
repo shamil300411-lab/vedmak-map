@@ -54,7 +54,7 @@ export function createCloudShadows(map, bounds) {
   const syncTimer = () => {
     stopTimer();
     if (!destroyed && enabled && !paused && !document.hidden && !reduceMotion && sourceReady) {
-      timer = setInterval(tick, 150);
+      timer = setInterval(tick, 250);
     }
   };
 

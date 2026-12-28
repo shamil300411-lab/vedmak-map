@@ -44,7 +44,8 @@ export {
   isPlayerSketchesAllowed, setPlayerSketchesAllowed, canUserSketch,
   getVisibleSketches, addSketchStroke, deleteSketchStrokes, undoSketchStroke, clearSketches,
   getProposedRoutes, proposeRoute, removeProposedRoute, approveProposedRoute,
-  onCursorEvent, emitCursorMove, emitCursorLeave, emitMapPing, registerSocketHandler
+  onCursorEvent, emitCursorMove, emitCursorLeave, emitMapPing, registerSocketHandler,
+  setLocalMapOpen, hasRemoteMapPeers
 } from "./store-collab.mjs";
 
 export {

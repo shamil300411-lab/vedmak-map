@@ -12,7 +12,7 @@ import {
   patchRoadOverride, upsertCustomRoad, patchRiverOverride, upsertCustomRiver,
   canUserSketch,
   onHistoryChange, undoLastMapChange, redoLastMapChange,
-  setPlannedRoute, clearPlannedRoute
+  setPlannedRoute, clearPlannedRoute, setLocalMapOpen
 } from "./store.mjs";
 import { loadPlacesAssets, syncPlacesNightLights, getAllVisiblePlaces, unbindPlacesMap } from "./places.mjs";
 import { loadRealmsAssets, getCanonicalRealms, getEffectiveRealm, createRealmDrawer, createEdgeDrawer, createGeometryEditor } from "./realms.mjs";
@@ -104,6 +104,7 @@ export function createMapRuntime({ syncHandleVisibility, pendingPresets = [] } =
   }
 
   function teardownMapInstance() {
+    setLocalMapOpen(false);
     initEpoch++;
     initPromise = null;
     mapAbort?.abort?.();
@@ -692,6 +693,7 @@ export function createMapRuntime({ syncHandleVisibility, pendingPresets = [] } =
     mapUI.syncSceneButtons();
     const { curtainEl } = mapUI.getDom();
     isOpen = true;
+    setLocalMapOpen(true);
     document.body.classList.add("vm-map-open");
     curtainEl.classList.add("open");
     try {
@@ -723,6 +725,7 @@ export function createMapRuntime({ syncHandleVisibility, pendingPresets = [] } =
     cloudShadows?.pause?.();
     liveCursors?.notifyLeave?.();
     isOpen = false;
+    setLocalMapOpen(false);
     liveCursors?.syncEnabled?.();
     document.body.classList.remove("vm-map-open");
     curtainEl?.classList.remove("open");
