@@ -7,9 +7,10 @@
 import {
   DEFAULT_MAP_ID, isGM, isVisibleToUser, sanitizeForUser, haversineKm
 } from "./store-defaults.mjs";
-import { peekMapSlice, getViewPrefs } from "./store-core.mjs";
+import { peekMapSlice, getViewPrefs, getStoreRevision } from "./store-core.mjs";
 
 const EMPTY_FC = { type: "FeatureCollection", features: [] };
+const warZonesSigByMap = new WeakMap();
 
 export const WAR_ZONE_KINDS = {
   frontline: {
@@ -412,6 +413,11 @@ export function refreshWarZonesLayer(map, mapId = DEFAULT_MAP_ID) {
   registerWarZoneHatchPatterns(map);
   const prefs = getViewPrefs();
   const visible = prefs.showWarZones !== false;
+  const gm = isGM();
+  const fogPart = !gm && visible ? `${getStoreRevision("fog")}|${getStoreRevision("tokens")}` : "";
+  const sig = `${mapId}|${gm ? 1 : 0}|${visible ? 1 : 0}|${getStoreRevision("warZones")}|${fogPart}`;
+  if (warZonesSigByMap.get(map) === sig) return;
+  warZonesSigByMap.set(map, sig);
   const list = visible ? getVisibleWarZones(mapId) : [];
 
   const polyFeatures = [];

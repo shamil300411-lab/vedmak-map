@@ -14,6 +14,45 @@ import { getCanonicalRealms, findRealmAtPoint } from "./realms.mjs";
 import { connectPlaceToNearestRoad } from "./roads.mjs";
 import { queryWarStateAt } from "./war-zones.mjs";
 
+let actorDossierCache = null;
+let actorDossierHooksBound = false;
+function getActorDossierCache() {
+  if (!actorDossierHooksBound) {
+    actorDossierHooksBound = true;
+    const inv = () => { actorDossierCache = null; };
+    Hooks.on("createActor", inv);
+    Hooks.on("updateActor", (a, ch) => {
+      if (a?.type === "loot" || ch?.name !== undefined || ch?.flags?.vedmak || ch?.system?.shopProfile !== undefined || ch?.system?.kind !== undefined) inv();
+    });
+    Hooks.on("deleteActor", inv);
+  }
+  if (actorDossierCache) return actorDossierCache;
+  const npcs = [];
+  const shops = [];
+  for (const a of game.actors ?? []) {
+    const loc = a.flags?.vedmak?.npcMeta?.location;
+    if (loc) {
+      npcs.push({
+        actor: a,
+        locLower: String(loc).toLowerCase(),
+        role: a.flags.vedmak.npcMeta.role || "",
+        status: a.flags.vedmak.npcMeta.status || "alive"
+      });
+    } else if (a.type === "loot") {
+      shops.push({
+        actor: a,
+        flagPlace: String(a.flags?.vedmak?.mapPlace ?? "").trim().toLowerCase(),
+        flagPlaceNameLower: String(a.flags?.vedmak?.mapPlaceName ?? "").toLowerCase(),
+        nameLower: String(a.name ?? "").toLowerCase(),
+        profile: String(a.system?.shopProfile ?? ""),
+        kind: String(a.system?.kind ?? "loot")
+      });
+    }
+  }
+  actorDossierCache = { npcs, shops };
+  return actorDossierCache;
+}
+
 const BANK_CITY_RE = /новиград|вызим|оксенфурт|третогор|боклер|махакам|цинтр|лан\s+эксетер|понт?\s+ванис|город\s+золотых\s+башен|горс\s+велен|нильфгаард/i;
 
 const FALLBACK_DAYS_PER_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
@@ -362,26 +401,20 @@ export function installPlaces(ins) {
     const dossierShops = [];
     const seenShopUuids = new Set();
     if (placeNeedle.length >= 2) {
-      for (const a of game.actors ?? []) {
-        if (!gm && a.testUserPermission?.(game.user, "OBSERVER") === false) continue;
-        const meta = a.flags?.vedmak?.npcMeta;
-        if (meta && matchPlaceText(meta.location)) {
-          dossierNpcs.push({ uuid: a.uuid, name: a.name, role: meta.role || "", status: meta.status || "alive" });
-        } else if (a.type === "loot") {
-          const flagPlace = String(a.flags?.vedmak?.mapPlace ?? "").trim().toLowerCase();
-          const flagPlaceName = String(a.flags?.vedmak?.mapPlaceName ?? "");
-          const hit = (normCity && flagPlace === normCity)
-            || matchPlaceText(flagPlaceName)
-            || matchPlaceText(a.name);
-          if (hit && !seenShopUuids.has(a.uuid)) {
-            seenShopUuids.add(a.uuid);
-            dossierShops.push({
-              uuid: a.uuid,
-              name: a.name,
-              profile: String(a.system?.shopProfile ?? ""),
-              kind: String(a.system?.kind ?? "loot")
-            });
-          }
+      const { npcs, shops } = getActorDossierCache();
+      for (const n of npcs) {
+        if (!gm && n.actor.testUserPermission?.(game.user, "OBSERVER") === false) continue;
+        if (placeNeedle.length >= 3 && n.locLower.includes(placeNeedle)) {
+          dossierNpcs.push({ uuid: n.actor.uuid, name: n.actor.name, role: n.role, status: n.status });
+        }
+      }
+      for (const s of shops) {
+        if (!gm && s.actor.testUserPermission?.(game.user, "OBSERVER") === false) continue;
+        const hit = (normCity && s.flagPlace === normCity)
+          || (placeNeedle.length >= 3 && (s.flagPlaceNameLower.includes(placeNeedle) || s.nameLower.includes(placeNeedle)));
+        if (hit && !seenShopUuids.has(s.actor.uuid)) {
+          seenShopUuids.add(s.actor.uuid);
+          dossierShops.push({ uuid: s.actor.uuid, name: s.actor.name, profile: s.profile, kind: s.kind });
         }
       }
     }

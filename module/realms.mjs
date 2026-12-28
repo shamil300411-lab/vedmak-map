@@ -250,7 +250,7 @@ export function getEffectiveRealm(realmId, mode = null, mapId = DEFAULT_MAP_ID) 
   const effectiveMode = mode || getViewPrefs().bordersMode || "1272";
   const feat = canonicalRealmsById.get(realmId) ?? (realmsData.features ?? []).find(f => f.properties.id === realmId);
   if (!feat) {
-    const cr = getMapSlice("customRealms", mapId).find(r => r.id === realmId);
+    const cr = peekMapSlice("customRealms", mapId).find(r => r.id === realmId);
     return cr && isVisibleToUser(cr) ? sanitizeForUser({ ...cr, custom: true }) : null;
   }
   const base = {
@@ -258,7 +258,7 @@ export function getEffectiveRealm(realmId, mode = null, mapId = DEFAULT_MAP_ID) 
     custom: false,
     canonicalRing: extractFirstRing(feat.geometry)
   };
-  const ov = effectiveMode === "campaign" ? getMapSlice("realmsOverrides", mapId)[realmId] : null;
+  const ov = effectiveMode === "campaign" ? peekMapSlice("realmsOverrides", mapId)[realmId] : null;
   if (ov) Object.assign(base, ov);
   if (!isVisibleToUser(base)) return null;
   return sanitizeForUser({ ...base, overridden: !!ov });
@@ -1495,9 +1495,7 @@ export function refreshRealmsLayer(map, mapId = DEFAULT_MAP_ID) {
     getStoreRevision("customEdges"),
     getStoreRevision("borderPalette"),
     getStoreRevision("placesOverrides"),
-    getStoreRevision("customPlaces"),
-    getStoreRevision("partyPins"),
-    getStoreRevision("personalPins")
+    getStoreRevision("customPlaces")
   ].join("|");
 
   if (lastRealmsUploadMap !== map || lastRealmsUploadSig !== dataSig) {

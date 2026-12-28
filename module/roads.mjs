@@ -316,7 +316,32 @@ export function splitRoadByTerrain(road, anchorPts = null, organic = true) {
     ? organicizeRoadCoords(baseCoords, seed, road.kind, anchorPts)
     : smoothRoadCoords(baseCoords, 6);
 
-  const rawEnvs = coords.map(([lng, lat]) => classifyLandscapeEnv(lng, lat, road.kind));
+  // Сэмплируем биом с шагом ~0.028° (и уточняем середину при смене биома): 3–4× меньше probeTerrain на сглаженных Chaikin-вершинах
+  const rawEnvs = new Array(coords.length);
+  let lastIdx = -1;
+  let lastLng = 0;
+  let lastLat = 0;
+  let lastEnv = "low";
+  for (let idx = 0; idx < coords.length; idx++) {
+    const [lng, lat] = coords[idx];
+    if (idx === 0 || idx === coords.length - 1 || Math.hypot(lng - lastLng, lat - lastLat) >= 0.028) {
+      const env = classifyLandscapeEnv(lng, lat, road.kind);
+      if (lastIdx >= 0 && idx - lastIdx > 1) {
+        if (env === lastEnv) {
+          for (let j = lastIdx + 1; j < idx; j++) rawEnvs[j] = env;
+        } else {
+          for (let j = lastIdx + 1; j < idx; j++) {
+            rawEnvs[j] = classifyLandscapeEnv(coords[j][0], coords[j][1], road.kind);
+          }
+        }
+      }
+      rawEnvs[idx] = env;
+      lastIdx = idx;
+      lastLng = lng;
+      lastLat = lat;
+      lastEnv = env;
+    }
+  }
   // 3-точечный медианный фильтр убирает случайные одиночные 1-вершинные перескоки биома
   const ptEnvs = rawEnvs.map((cur, idx) => {
     const prev = rawEnvs[Math.max(0, idx - 1)];

@@ -38,6 +38,7 @@ export const FOREST_STYLES = {
 let protocolRegistered = false;
 let forestVer = 0;
 let lastSig = "";
+const carveStoreSigByMap = new WeakMap();
 let timer = 0;
 let activeMap = null;
 let activeMapId = DEFAULT_MAP_ID;
@@ -1929,6 +1930,17 @@ export function refreshForestCarving(map = activeMap, mapId = activeMapId, immed
     if (!m.style) return;
     const src = m.getSource?.("vm-forest-src");
     if (!src?.setTiles) return;
+    const storeSig = [
+      activeMapId,
+      getStoreRevision("customRoads"),
+      getStoreRevision("roadsOverrides"),
+      getStoreRevision("customRivers"),
+      getStoreRevision("riversOverrides"),
+      getStoreRevision("placesOverrides"),
+      getStoreRevision("customPlaces")
+    ].join("|");
+    if (carveStoreSigByMap.get(m) === storeSig) return;
+    carveStoreSigByMap.set(m, storeSig);
     const shapes = getCarveShapes(activeMapId);
     const sig = carveSignature(shapes);
     if (sig === lastSig) return;

@@ -19,6 +19,7 @@ import { findRealmAtPoint } from "./realms.mjs";
 import { isPointFoggedForUser } from "./fog.mjs";
 
 const markers = new Map();
+const markerStates = new Map();
 const tokenRecords = new Map();
 const selectedIds = new Set();
 
@@ -40,6 +41,7 @@ export function clearTokenMarkers() {
   stopMarchAnims();
   for (const m of markers.values()) m.remove();
   markers.clear();
+  markerStates.clear();
   tokenRecords.clear();
 }
 
@@ -396,18 +398,25 @@ export function syncSelectionUI() {
 export function refreshTokensLayer(map, ctx) {
   activeMap = map;
   activeCtx = ctx;
-  clearTokenMarkers();
-  if (!map) return;
+  stopMarchAnims();
+  if (!map) {
+    clearTokenMarkers();
+    return;
+  }
   const prefs = getViewPrefs();
   if (prefs.showTokens === false) {
+    clearTokenMarkers();
     clearTokenSelection();
     return;
   }
   const mapId = ctx.mapId();
   const list = peekMapSlice("tokens", mapId).filter(isVisibleToUser);
+  const seenIds = new Set();
+  const canObserve = a => !!a && (isGM() || !!a.testUserPermission?.(game.user, CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER));
 
   for (const tok of list) {
     if (isPointFoggedForUser(tok.lng, tok.lat, mapId)) continue;
+    seenIds.add(tok.id);
     const isGroup = !!tok.isGroup;
     const actor = !isGroup && tok.actorUuid ? fromUuidSync(tok.actorUuid) : null;
     const resolvedMembers = isGroup ? resolveGroupMembers(tok) : [];
@@ -416,7 +425,6 @@ export function refreshTokensLayer(map, ctx) {
     const kind = isGroup ? "group" : (actor?.type || tok.kind || "character");
     const canDrag = canUserMoveToken(tok, game.user);
 
-    const canObserve = a => !!a && (isGM() || !!a.testUserPermission?.(game.user, CONST.DOCUMENT_OWNERSHIP_LEVELS.OBSERVER));
     let soldiers = 0;
     let besieging = false;
     let showTroops = false;
@@ -437,19 +445,45 @@ export function refreshTokensLayer(map, ctx) {
     const record = { ...tok, isGroup, name, img, kind, actor, resolvedMembers, canDrag };
     tokenRecords.set(tok.id, record);
 
+    const tipMembers = isGroup && resolvedMembers.length
+      ? `: ${resolvedMembers.map(m => m.name).join(", ")}`
+      : "";
+    const extraTip = showTroops ? ` · Бойцов: ${soldiers}${besieging ? " (В осаде)" : ""}` : "";
+    const titleStr = `${name}${isGroup ? ` (${resolvedMembers.length}${tipMembers})` : ""}${tok.party ? " [Отряд]" : ""}${extraTip}${tok.gmOnly ? " [Только ведущему]" : ""}\nShift+клик — выделить несколько`;
+    const memberSig = isGroup ? resolvedMembers.map(m => `${m.name}|${m.img}`).join("\u0002") : "";
+    const visualSig = `${isGroup ? 1 : 0}\u0001${name}\u0001${img}\u0001${kind}\u0001${canDrag ? 1 : 0}\u0001${showTroops ? 1 : 0}\u0001${soldiers}\u0001${besieging ? 1 : 0}\u0001${tok.party ? 1 : 0}\u0001${tok.gmOnly ? 1 : 0}\u0001${tok.color || ""}\u0001${memberSig}`;
+
+    const existing = markerStates.get(tok.id);
+    if (existing && existing.map === map && existing.sig === visualSig) {
+      existing.recRef.current = record;
+      existing.tokRef.current = tok;
+      existing.actorRef.current = actor;
+      existing.marker.setLngLat([Number(tok.lng), Number(tok.lat)]);
+      const existEl = existing.marker.getElement();
+      if (existEl) {
+        existEl.title = titleStr;
+        existEl.classList.toggle("is-selected", selectedIds.has(tok.id));
+      }
+      continue;
+    }
+
+    if (existing) {
+      existing.marker.remove();
+      markers.delete(tok.id);
+      markerStates.delete(tok.id);
+    }
+
+    const recRef = { current: record };
+    const tokRef = { current: tok };
+    const actorRef = { current: actor };
+
     const el = document.createElement("div");
     el.className = `vm-actor-token${isGroup ? " is-group" : ""}${tok.gmOnly ? " gm-only" : ""}${besieging ? " is-besieging" : ""}${selectedIds.has(tok.id) ? " is-selected" : ""}`;
     el.dataset.kind = kind;
     el.dataset.tokenId = tok.id;
     if (isGroup && tok.color) el.style.setProperty("--grp-color", tok.color);
+    el.title = titleStr;
 
-    const tipMembers = isGroup && resolvedMembers.length
-      ? `: ${resolvedMembers.map(m => m.name).join(", ")}`
-      : "";
-    const extraTip = showTroops ? ` · Бойцов: ${soldiers}${besieging ? " (В осаде)" : ""}` : "";
-    el.title = `${name}${isGroup ? ` (${resolvedMembers.length}${tipMembers})` : ""}${tok.party ? " [Отряд]" : ""}${extraTip}${tok.gmOnly ? " [Только ведущему]" : ""}\nShift+клик — выделить несколько`;
-
-    // Единый компактный бейдж (без столкновения флага и счётчика!)
     const badgeHtml = isGroup
       ? `<span class="vm-tok-badge${tok.party ? " is-party" : ""}" title="${tok.party ? "Отряд игроков · " : ""}Участников: ${resolvedMembers.length}">${tok.party ? `<i class="fa-solid fa-flag"></i>` : ""}${resolvedMembers.length}</span>`
       : (tok.party ? `<span class="vm-tok-badge is-party is-dot" title="Отряд игроков"><i class="fa-solid fa-flag"></i></span>` : "");
@@ -468,23 +502,21 @@ export function refreshTokensLayer(map, ctx) {
 
     el.addEventListener("click", e => {
       e.stopPropagation();
-      if (e.shiftKey || e.ctrlKey || e.metaKey || ctx.getMode?.() === "select-tokens") {
+      if (e.shiftKey || e.ctrlKey || e.metaKey || activeCtx?.getMode?.() === "select-tokens") {
         toggleTokenSelected(tok.id);
         return;
       }
-      ctx.onSelectToken?.(record);
+      activeCtx?.onSelectToken?.(recRef.current);
     });
     el.addEventListener("dblclick", e => {
       e.stopPropagation();
       if (isGroup) {
-        ctx.onSelectToken?.(record);
-      } else if (actor?.sheet) {
-        actor.sheet.render({ force: true });
+        activeCtx?.onSelectToken?.(recRef.current);
+      } else if (actorRef.current?.sheet) {
+        actorRef.current.sheet.render({ force: true });
       }
     });
 
-    // anchor: "bottom" + subpixelPositioning: true -> фишка стоит НАД точкой карты (не закрывает название города под ней!)
-    // и 100% плавно движется с картой без рывков и скачков!
     const marker = new window.maplibregl.Marker({ element: el, draggable: canDrag, anchor: "bottom", subpixelPositioning: true })
       .setLngLat([Number(tok.lng), Number(tok.lat)])
       .addTo(map);
@@ -494,8 +526,9 @@ export function refreshTokensLayer(map, ctx) {
       let groupDragStart = null;
 
       marker.on("dragstart", () => {
-        dragOrigin = { lng: Number(tok.lng), lat: Number(tok.lat) };
-        if (selectedIds.has(tok.id) && selectedIds.size > 1) {
+        const curTok = tokRef.current;
+        dragOrigin = { lng: Number(curTok.lng), lat: Number(curTok.lat) };
+        if (selectedIds.has(curTok.id) && selectedIds.size > 1) {
           groupDragStart = [];
           for (const sid of selectedIds) {
             const rec = tokenRecords.get(sid);
@@ -520,6 +553,8 @@ export function refreshTokensLayer(map, ctx) {
       });
 
       marker.on("dragend", async () => {
+        const curTok = tokRef.current;
+        const curMapId = activeCtx?.mapId?.() ?? DEFAULT_MAP_ID;
         const ll = marker.getLngLat();
         const nextLng = Number(ll.lng.toFixed(4));
         const nextLat = Number(ll.lat.toFixed(4));
@@ -527,39 +562,51 @@ export function refreshTokensLayer(map, ctx) {
         if (groupDragStart && groupDragStart.length > 1 && dragOrigin) {
           const dLng = nextLng - dragOrigin.lng;
           const dLat = nextLat - dragOrigin.lat;
-          const moves = groupDragStart.map(item => ({
-            tokenId: item.id,
-            lng: Number((item.lng + dLng).toFixed(4)),
-            lat: Number((item.lat + dLat).toFixed(4))
-          }));
-          const ok = await moveTokensBatch(moves, mapId);
+          const gm = isGM();
+          const moves = groupDragStart.map(item => {
+            const mLng = Number((item.lng + dLng).toFixed(4));
+            const mLat = Number((item.lat + dLat).toFixed(4));
+            if (!gm) return { tokenId: item.id, lng: mLng, lat: mLat };
+            const realm = findRealmAtPoint(mLng, mLat, curMapId);
+            return { tokenId: item.id, lng: mLng, lat: mLat, realmId: realm?.id || "", realmName: realm?.ru || "" };
+          });
+          const ok = await moveTokensBatch(moves, curMapId);
           if (!ok) {
             for (const item of groupDragStart) item.marker.setLngLat([item.lng, item.lat]);
             return;
           }
-          if (isGM()) await syncTokenRealmMeta(moves.map(m => m.tokenId), mapId);
           const partyItem = groupDragStart.find(item => item.rec.party);
           if (partyItem) {
-            const realm = findRealmAtPoint(partyItem.lng + dLng, partyItem.lat + dLat, mapId);
+            const realm = findRealmAtPoint(partyItem.lng + dLng, partyItem.lat + dLat, curMapId);
             if (realm) await game.vedmak?.continent?.syncRegionFromRealm?.(realm);
           }
           return;
         }
 
-        const ok = await moveToken(tok.id, nextLng, nextLat, mapId);
+        const singleRealm = findRealmAtPoint(nextLng, nextLat, curMapId);
+        const moveOpts = isGM() ? { realmId: singleRealm?.id || "", realmName: singleRealm?.ru || "" } : null;
+        const ok = await moveToken(curTok.id, nextLng, nextLat, curMapId, moveOpts);
         if (!ok) {
-          marker.setLngLat([tok.lng, tok.lat]);
+          marker.setLngLat([curTok.lng, curTok.lat]);
           return;
         }
-        if (isGM()) await syncTokenRealmMeta([tok.id], mapId);
-        if (tok.party) {
-          const realm = findRealmAtPoint(nextLng, nextLat, mapId);
-          if (realm) await game.vedmak?.continent?.syncRegionFromRealm?.(realm);
+        if (curTok.party && singleRealm) {
+          await game.vedmak?.continent?.syncRegionFromRealm?.(singleRealm);
         }
       });
     }
 
     markers.set(tok.id, marker);
+    markerStates.set(tok.id, { marker, map, sig: visualSig, recRef, tokRef, actorRef });
+  }
+
+  for (const id of [...markers.keys()]) {
+    if (!seenIds.has(id)) {
+      markers.get(id)?.remove();
+      markers.delete(id);
+      markerStates.delete(id);
+      tokenRecords.delete(id);
+    }
   }
 
   syncSelectionUI();
@@ -753,7 +800,8 @@ export function bindActorDropToMap(stageEl, map, ctx) {
     const lat = Number(ll.lat.toFixed(4));
     const isParty = actor.type === "character" && actor.hasPlayerOwner;
     const mapId = ctx.mapId();
-    const created = await upsertToken({
+    const realm = findRealmAtPoint(lng, lat, mapId);
+    await upsertToken({
       actorUuid: actor.uuid,
       name: actor.name,
       img: actor.img,
@@ -761,12 +809,12 @@ export function bindActorDropToMap(stageEl, map, ctx) {
       lng,
       lat,
       party: isParty,
-      gmOnly: actor.type === "monster"
+      gmOnly: actor.type === "monster",
+      realmId: realm?.id || "",
+      realmName: realm?.ru || ""
     }, mapId);
-    if (created?.id) await syncTokenRealmMeta([created.id], mapId);
-    if (isParty) {
-      const realm = findRealmAtPoint(lng, lat, mapId);
-      if (realm) await game.vedmak?.continent?.syncRegionFromRealm?.(realm);
+    if (isParty && realm) {
+      await game.vedmak?.continent?.syncRegionFromRealm?.(realm);
     }
     ui.notifications?.info?.(`Фишка «${actor.name}» размещена на карте Континента.`);
   }, listenOpts);

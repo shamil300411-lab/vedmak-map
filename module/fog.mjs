@@ -6,6 +6,7 @@
  */
 
 import { DEFAULT_MAP_ID, isGM, getFogState, peekMapSlice, haversineKm } from "./store.mjs";
+import { getStoreRevision } from "./store-core.mjs";
 
 const FOG_BOUNDS = { west: -16.0, east: 20.0, north: 18.5, south: -22.5 };
 const CW = 540;
@@ -13,6 +14,8 @@ const CH = 620;
 const mapFogBounds = new Map();
 const fogCanvasByMap = new WeakMap();
 const fogCoordsSigByMap = new WeakMap();
+const fogDrawSigByMap = new WeakMap();
+let fogBaseCache = { key: "", canvas: null };
 
 /** Зарегистрировать географические границы тумана войны для карты по её preset.bounds `[w, s, e, n]`. */
 export function setFogBounds(mapId, bounds) {
@@ -107,6 +110,7 @@ function ensureFogCanvas(map) {
     map?.once?.("remove", () => {
       fogCanvasByMap.delete(map);
       fogCoordsSigByMap.delete(map);
+      fogDrawSigByMap.delete(map);
     });
   } else if (cv.width !== CW || cv.height !== CH) {
     cv.width = CW;
@@ -115,17 +119,15 @@ function ensureFogCanvas(map) {
   return cv;
 }
 
-function drawFogToCanvas(cv, mapId = DEFAULT_MAP_ID, bounds = boundsForMap(mapId)) {
-  const st = getFogState(mapId);
-  const g = cv.getContext("2d");
-  g.globalCompositeOperation = "source-over";
-  g.globalAlpha = 1;
-  g.filter = "none";
-  g.clearRect(0, 0, CW, CH);
+function getFogBaseCanvas(mapId, preset, bounds) {
+  const key = `${mapId}|${preset}|${bounds.west},${bounds.south},${bounds.east},${bounds.north}|${CW}x${CH}`;
+  if (fogBaseCache.key === key && fogBaseCache.canvas) return fogBaseCache.canvas;
 
-  if (!st.enabled) return;
+  const base = document.createElement("canvas");
+  base.width = CW;
+  base.height = CH;
+  const g = base.getContext("2d");
 
-  // 1. Базовый слой тумана по пресету
   const fillFogRect = (x0, y0, w, h) => {
     const grad = g.createLinearGradient(x0, y0, x0 + w, y0 + h);
     grad.addColorStop(0, "rgba(18, 21, 26, 0.98)");
@@ -135,9 +137,9 @@ function drawFogToCanvas(cv, mapId = DEFAULT_MAP_ID, bounds = boundsForMap(mapId
     g.fillRect(x0, y0, w, h);
   };
 
-  if (st.preset === "all") {
+  if (preset === "all") {
     fillFogRect(0, 0, CW, CH);
-  } else if (st.preset === "east_south" && mapId === DEFAULT_MAP_ID) {
+  } else if (preset === "east_south" && mapId === DEFAULT_MAP_ID) {
     const [xEast] = projectCanvas(5.35, 0, bounds);
     const [, ySouth] = projectCanvas(0, -13.55, bounds);
     fillFogRect(xEast, 0, CW - xEast, CH);
@@ -149,7 +151,7 @@ function drawFogToCanvas(cv, mapId = DEFAULT_MAP_ID, bounds = boundsForMap(mapId
     g.filter = "none";
   }
 
-  // Деликатная клубящаяся текстура старой карты / облаков поверх тумана
+  // Деликатная клубящаяся текстура старой карты / облаков поверх тумана (запекается 1 раз)
   g.save();
   g.globalCompositeOperation = "source-atop";
   for (let i = 0; i < 48; i++) {
@@ -165,6 +167,41 @@ function drawFogToCanvas(cv, mapId = DEFAULT_MAP_ID, bounds = boundsForMap(mapId
     g.fill();
   }
   g.restore();
+
+  fogBaseCache = { key, canvas: base };
+  return base;
+}
+
+function partyFogCoordsSig(mapId, st) {
+  if (!st?.enabled || st.autoParty === false) return "";
+  const toks = peekMapSlice("tokens", mapId);
+  let sig = "";
+  for (let i = 0; i < toks.length; i++) {
+    const t = toks[i];
+    if (t.party && !t.gmOnly) sig += `${t.lng},${t.lat};`;
+  }
+  return sig;
+}
+
+export function getFogPlayerSig(mapId = DEFAULT_MAP_ID) {
+  if (isGM()) return "";
+  const st = getFogState(mapId);
+  if (!st?.enabled) return "0";
+  return `1|${getStoreRevision("fog")}|${st.preset}|${st.autoParty ? 1 : 0}|${st.partyRadiusKm}|${partyFogCoordsSig(mapId, st)}`;
+}
+
+function drawFogToCanvas(cv, mapId = DEFAULT_MAP_ID, bounds = boundsForMap(mapId)) {
+  const st = getFogState(mapId);
+  const g = cv.getContext("2d");
+  g.globalCompositeOperation = "source-over";
+  g.globalAlpha = 1;
+  g.filter = "none";
+  g.clearRect(0, 0, CW, CH);
+
+  if (!st.enabled) return;
+
+  // 1. Кэшированная база тумана + облаков (без повторного blur(10px) и 48 радиальных градиентов)
+  g.drawImage(getFogBaseCanvas(mapId, st.preset, bounds), 0, 0);
 
   // 2. Кисти открытия / скрытия ведущего
   const applyCircle = (lng, lat, radiusKm, action) => {
@@ -248,9 +285,12 @@ export function refreshFogLayer(map, mapId = DEFAULT_MAP_ID) {
   }
   if (st.enabled) {
     const b = boundsForMap(mapId, map);
+    const sig = `${b.west},${b.south},${b.east},${b.north}`;
+    const drawSig = `${mapId}|${st.preset}|${st.autoParty ? 1 : 0}|${st.partyRadiusKm}|${getStoreRevision("fog")}|${sig}|${partyFogCoordsSig(mapId, st)}`;
+    if (fogDrawSigByMap.get(map) === drawSig) return;
+    fogDrawSigByMap.set(map, drawSig);
     const cv = src.getCanvas?.() || ensureFogCanvas(map);
     drawFogToCanvas(cv, mapId, b);
-    const sig = `${b.west},${b.south},${b.east},${b.north}`;
     if (fogCoordsSigByMap.get(map) !== sig && typeof src.setCoordinates === "function") {
       fogCoordsSigByMap.set(map, sig);
       src.setCoordinates([[b.west, b.north], [b.east, b.north], [b.east, b.south], [b.west, b.south]]);
@@ -264,5 +304,7 @@ export function refreshFogLayer(map, mapId = DEFAULT_MAP_ID) {
       }
     }
     map.triggerRepaint?.();
+  } else {
+    fogDrawSigByMap.delete(map);
   }
 }

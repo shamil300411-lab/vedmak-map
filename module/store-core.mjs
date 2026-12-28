@@ -172,14 +172,22 @@ export function peekMapSlice(key, mapId = DEFAULT_MAP_ID) {
 export function getMapSlice(key, mapId = DEFAULT_MAP_ID) {
   const rawAll = game.settings.get(MOD_ID, key);
   const all = (rawAll && typeof rawAll === "object" && !Array.isArray(rawAll)) ? rawAll : {};
+function fastClone(val) {
+  if (val == null || typeof val !== "object") return val;
+  if (typeof structuredClone === "function") {
+    try { return structuredClone(val); } catch { /* fallback below */ }
+  }
+  return foundry.utils.deepClone(val);
+}
+
   const val = all[mapId];
   const def = DEFAULT_SLICES[key]();
   if (val === undefined || !isValidSliceShape(key, val)) return def;
   // Для объектных настроек (палитра границ, туман) мягко дополняем новыми полями по умолчанию при обновлении модуля
   if (def && !Array.isArray(def) && typeof def === "object" && Object.keys(def).length > 0 && val && typeof val === "object" && !Array.isArray(val)) {
-    return { ...def, ...foundry.utils.deepClone(val) };
+    return { ...def, ...fastClone(val) };
   }
-  return foundry.utils.deepClone(val);
+  return fastClone(val);
 }
 
 const sliceWriteQueues = new Map();
@@ -210,12 +218,13 @@ async function writeMapSliceDirect(key, value, mapId = DEFAULT_MAP_ID, opts = {}
   assertGM(`запись ${key}`);
   const shouldRecord = applyingHistoryDepth === 0 && opts.recordHistory !== false;
   const before = shouldRecord ? getMapSlice(key, mapId) : null;
-  const all = foundry.utils.deepClone(game.settings.get(MOD_ID, key) ?? {});
-  const nextClone = foundry.utils.deepClone(value);
+  const prevAll = game.settings.get(MOD_ID, key);
+  const all = (prevAll && typeof prevAll === "object") ? { ...prevAll } : {};
+  const nextClone = fastClone(value);
   all[mapId] = nextClone;
   await game.settings.set(MOD_ID, key, all);
   if (shouldRecord) {
-    recordSliceHistory(key, mapId, before, foundry.utils.deepClone(nextClone), opts.label);
+    recordSliceHistory(key, mapId, before, fastClone(nextClone), opts.label);
   }
   backupSchedulerFn?.(mapId);
   return value;

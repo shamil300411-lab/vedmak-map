@@ -7,13 +7,15 @@
  */
 
 import {
-  MOD_ID, DEFAULT_MAP_ID, isGM, isVisibleToUser, getMapSlice, getViewPrefs, escHtml
+  MOD_ID, DEFAULT_MAP_ID, isGM, isVisibleToUser, getViewPrefs, escHtml
 } from "./store.mjs";
+import { peekMapSlice } from "./store-core.mjs";
 import { getAllVisiblePlaces } from "./places.mjs";
 import { isPointFoggedForUser } from "./fog.mjs";
 
 const EMPTY_FC = { type: "FeatureCollection", features: [] };
 const kingdomMarkers = new Map();
+const kingdomMarkerStates = new Map();
 
 function normTitle(s) {
   return String(s ?? "").trim().toLowerCase().replaceAll("ё", "е").replace(/\s+/g, " ");
@@ -45,7 +47,7 @@ function summarizeSettlementActor(actor) {
 export function collectMappedSettlements(mapId = DEFAULT_MAP_ID) {
   const byUuid = new Map();
   const places = getAllVisiblePlaces(mapId).filter(p => !p.personal);
-  const tokens = getMapSlice("tokens", mapId).filter(isVisibleToUser);
+  const tokens = peekMapSlice("tokens", mapId).filter(isVisibleToUser);
 
   // 1. Явная привязка place.actorUuid -> Actor(settlement)
   for (const p of places) {
@@ -134,7 +136,7 @@ function readEstateMapLink(actor) {
 export function collectMappedEstates(mapId = DEFAULT_MAP_ID) {
   const out = [];
   const places = getAllVisiblePlaces(mapId).filter(p => !p.personal);
-  const tokens = getMapSlice("tokens", mapId).filter(isVisibleToUser);
+  const tokens = peekMapSlice("tokens", mapId).filter(isVisibleToUser);
   const placeById = new Map(places.map(p => [p.id, p]));
   const placeByName = new Map();
   for (const p of places) {
@@ -240,6 +242,7 @@ function buildCaravanArc(a, b, steps = 18) {
 export function clearKingdomMarkers() {
   for (const m of kingdomMarkers.values()) m.remove();
   kingdomMarkers.clear();
+  kingdomMarkerStates.clear();
 }
 
 export function addKingdomLayers(map) {
@@ -316,11 +319,14 @@ function setKingdomLayersVis(map, visible) {
 }
 
 export function refreshKingdomLayer(map, ctx) {
-  clearKingdomMarkers();
-  if (!map) return;
+  if (!map) {
+    clearKingdomMarkers();
+    return;
+  }
   const src = map.getSource("vm-src-kingdom");
   const prefs = getViewPrefs();
   if (prefs.showKingdom === false) {
+    clearKingdomMarkers();
     src?.setData(EMPTY_FC);
     setKingdomLayersVis(map, false);
     return;
@@ -330,6 +336,7 @@ export function refreshKingdomLayer(map, ctx) {
   const mapped = collectMappedSettlements(mapId);
   const mappedEstates = collectMappedEstates(mapId);
   const occupiedCoords = new Set();
+  const seenKeys = new Set();
   const features = [];
 
   for (const entry of mapped.values()) {
@@ -360,22 +367,13 @@ export function refreshKingdomLayer(map, ctx) {
       });
     }
 
-    const el = document.createElement("div");
+    const key = actor.uuid;
+    seenKeys.add(key);
     const hasSiege = summary.siegeCount > 0;
     const alertList = summary.alerts ?? [];
-    el.className = `vm-kingdom-plate${hasSiege ? " is-siege" : (alertList.length ? " is-alert" : "")}`;
-    const tipLines = [
-      `Владение: ${summary.name}`,
-      `Семьи: ${summary.families} · Одобрение: ${summary.approval}/10 · Казна: ${summary.wealth}`,
-      `Контроль: ${summary.control} · Ополчение: ${summary.militia}`,
-      hasSiege ? `В осаде (отрядов: ${summary.siegeCount})` : "",
-      alertList.length ? `Тревоги: ${alertList.join("; ")}` : "",
-      summary.routes.length ? `Караванов: ${summary.routes.length}` : "",
-      "Клик — инспектор · Двойной клик — лист поселения"
-    ].filter(Boolean);
-    el.title = tipLines.join("\n");
-
-    el.innerHTML = `
+    const offsetY = place ? -34 : -30;
+    const cls = `vm-kingdom-plate${hasSiege ? " is-siege" : (alertList.length ? " is-alert" : "")}`;
+    const html = `
       <span class="vm-kp-stat"><i class="fa-solid fa-people-roof"></i>${summary.families}</span>
       <span class="vm-kp-stat"><i class="fa-solid fa-heart"></i>${summary.approval}</span>
       <span class="vm-kp-stat gold"><i class="fa-solid fa-coins"></i>${summary.wealth}</span>
@@ -383,55 +381,143 @@ export function refreshKingdomLayer(map, ctx) {
         ? `<span class="vm-kp-badge siege"><i class="fa-solid fa-fire"></i>${summary.siegeCount}</span>`
         : (alertList.length ? `<span class="vm-kp-badge alert"><i class="fa-solid fa-triangle-exclamation"></i>${alertList.length}</span>` : "")}
     `;
+    const titleStr = [
+      `Владение: ${summary.name}`,
+      `Семьи: ${summary.families} · Одобрение: ${summary.approval}/10 · Казна: ${summary.wealth}`,
+      `Контроль: ${summary.control} · Ополчение: ${summary.militia}`,
+      hasSiege ? `В осаде (отрядов: ${summary.siegeCount})` : "",
+      alertList.length ? `Тревоги: ${alertList.join("; ")}` : "",
+      summary.routes.length ? `Караванов: ${summary.routes.length}` : "",
+      "Клик — инспектор · Двойной клик — лист поселения"
+    ].filter(Boolean).join("\n");
+    const sig = `${cls}|${offsetY}|${summary.families}|${summary.approval}|${summary.wealth}|${summary.siegeCount}|${alertList.length}`;
+
+    const existing = kingdomMarkerStates.get(key);
+    if (existing && existing.map === map && existing.offsetY === offsetY) {
+      existing.placeRef.current = place;
+      existing.tokenRef.current = token;
+      existing.actorRef.current = actor;
+      existing.ctxRef.current = ctx;
+      existing.marker.setLngLat([lng, lat]);
+      const existEl = existing.marker.getElement();
+      if (existEl) {
+        if (existing.sig !== sig) {
+          existEl.className = cls;
+          existEl.innerHTML = html;
+          existing.sig = sig;
+        }
+        existEl.title = titleStr;
+      }
+      continue;
+    }
+
+    if (existing) {
+      existing.marker.remove();
+      kingdomMarkers.delete(key);
+      kingdomMarkerStates.delete(key);
+    }
+
+    const placeRef = { current: place };
+    const tokenRef = { current: token };
+    const actorRef = { current: actor };
+    const ctxRef = { current: ctx };
+
+    const el = document.createElement("div");
+    el.className = cls;
+    el.title = titleStr;
+    el.innerHTML = html;
 
     el.addEventListener("click", e => {
       e.stopPropagation();
-      if (place && ctx?.onSelectPlace) ctx.onSelectPlace(place);
-      else if (token && ctx?.onSelectToken) ctx.onSelectToken({ ...token, name: actor.name, img: actor.img, kind: actor.type, actor });
-      else actor.sheet?.render({ force: true });
+      const curPlace = placeRef.current;
+      const curToken = tokenRef.current;
+      const curActor = actorRef.current;
+      const curCtx = ctxRef.current;
+      if (curPlace && curCtx?.onSelectPlace) curCtx.onSelectPlace(curPlace);
+      else if (curToken && curCtx?.onSelectToken) curCtx.onSelectToken({ ...curToken, name: curActor.name, img: curActor.img, kind: curActor.type, actor: curActor });
+      else curActor.sheet?.render({ force: true });
     });
     el.addEventListener("dblclick", e => {
       e.stopPropagation();
-      actor.sheet?.render({ force: true });
+      actorRef.current.sheet?.render({ force: true });
     });
 
-    const offsetY = place ? -34 : -30;
     const marker = new window.maplibregl.Marker({ element: el, anchor: "bottom", offset: [0, offsetY], subpixelPositioning: true })
       .setLngLat([lng, lat])
       .addTo(map);
-    kingdomMarkers.set(actor.uuid, marker);
+    kingdomMarkers.set(key, marker);
+    kingdomMarkerStates.set(key, { marker, map, offsetY, sig, placeRef, tokenRef, actorRef, ctxRef });
   }
 
   for (const est of mappedEstates) {
     const { actor, lng, lat, place, token, romanRank, tierLabel, sr, renown, upkeep, inDecay } = est;
-    const el = document.createElement("div");
-    el.className = `vm-kingdom-plate is-estate${inDecay ? " is-alert" : ""}`;
-    const tipLines = [
+    const key = `estate:${actor.uuid}`;
+    seenKeys.add(key);
+    const coordKey = `${lng.toFixed(3)},${lat.toFixed(3)}`;
+    const offsetY = occupiedCoords.has(coordKey) ? -60 : (place ? -34 : (token ? -30 : -12));
+    occupiedCoords.add(coordKey);
+
+    const cls = `vm-kingdom-plate is-estate${inDecay ? " is-alert" : ""}`;
+    const titleStr = [
       `Владение: ${actor.name}`,
       `${tierLabel} (Ранг ${romanRank})`,
       `РБ: ${sr} · ОИ: ${renown} · Содержание: ${upkeep} кр./мес.`,
       inDecay ? "В УПАДКЕ (3+ мес. без оплаты)" : "",
       "Клик — открыть лист владения"
-    ].filter(Boolean);
-    el.title = tipLines.join("\n");
-    el.innerHTML = `
+    ].filter(Boolean).join("\n");
+    const html = `
       <span class="vm-kp-stat gold"><i class="fa-solid fa-house-chimney"></i>${escHtml(actor.name)}</span>
       <span class="vm-kp-rank" title="${escHtml(tierLabel)}">${escHtml(romanRank)}</span>
       ${sr > 0 ? `<span class="vm-kp-stat" title="Рейтинг безопасности"><i class="fa-solid fa-shield-halved"></i>${sr}</span>` : ""}
       ${inDecay ? `<span class="vm-kp-badge alert" title="Владение в упадке"><i class="fa-solid fa-triangle-exclamation"></i></span>` : ""}
     `;
+    const sig = `${cls}|${offsetY}|${actor.name}|${romanRank}|${sr}|${inDecay ? 1 : 0}`;
+
+    const existing = kingdomMarkerStates.get(key);
+    if (existing && existing.map === map && existing.offsetY === offsetY) {
+      existing.actorRef.current = actor;
+      existing.marker.setLngLat([lng, lat]);
+      const existEl = existing.marker.getElement();
+      if (existEl) {
+        if (existing.sig !== sig) {
+          existEl.className = cls;
+          existEl.innerHTML = html;
+          existing.sig = sig;
+        }
+        existEl.title = titleStr;
+      }
+      continue;
+    }
+
+    if (existing) {
+      existing.marker.remove();
+      kingdomMarkers.delete(key);
+      kingdomMarkerStates.delete(key);
+    }
+
+    const actorRef = { current: actor };
+    const el = document.createElement("div");
+    el.className = cls;
+    el.title = titleStr;
+    el.innerHTML = html;
     el.addEventListener("click", e => {
       e.stopPropagation();
-      actor.sheet?.render({ force: true });
+      actorRef.current.sheet?.render({ force: true });
     });
 
-    const coordKey = `${lng.toFixed(3)},${lat.toFixed(3)}`;
-    const offsetY = occupiedCoords.has(coordKey) ? -60 : (place ? -34 : (token ? -30 : -12));
-    occupiedCoords.add(coordKey);
     const marker = new window.maplibregl.Marker({ element: el, anchor: "bottom", offset: [0, offsetY], subpixelPositioning: true })
       .setLngLat([lng, lat])
       .addTo(map);
-    kingdomMarkers.set(`estate:${actor.uuid}`, marker);
+    kingdomMarkers.set(key, marker);
+    kingdomMarkerStates.set(key, { marker, map, offsetY, sig, actorRef });
+  }
+
+  for (const key of [...kingdomMarkers.keys()]) {
+    if (!seenKeys.has(key)) {
+      kingdomMarkers.get(key)?.remove();
+      kingdomMarkers.delete(key);
+      kingdomMarkerStates.delete(key);
+    }
   }
 
   src?.setData(features.length ? { type: "FeatureCollection", features } : EMPTY_FC);

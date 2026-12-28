@@ -6,10 +6,11 @@
  */
 
 import { DEFAULT_MAP_ID, isGM, isVisibleToUser, getViewPrefs, onStoreChange } from "./store.mjs";
-import { peekMapSlice } from "./store-core.mjs";
-import { isPointFoggedForUser } from "./fog.mjs";
+import { peekMapSlice, getStoreRevision } from "./store-core.mjs";
+import { isPointFoggedForUser, getFogPlayerSig } from "./fog.mjs";
 
 const EMPTY_FC = { type: "FeatureCollection", features: [] };
+const chronicleSigByMap = new WeakMap();
 
 export function getVisibleChronicle(mapId = DEFAULT_MAP_ID) {
   const gm = isGM();
@@ -121,6 +122,9 @@ export function refreshChronicleLayer(map, mapId = DEFAULT_MAP_ID) {
   const prefs = getViewPrefs();
   const showPts = prefs.showChronicle !== false;
   const showTrail = prefs.showTrail !== false && showPts;
+  const sig = `${mapId}|${isGM() ? 1 : 0}|${showPts ? 1 : 0}|${showTrail ? 1 : 0}|${getStoreRevision("chronicle")}|${showPts ? getFogPlayerSig(mapId) : ""}`;
+  if (chronicleSigByMap.get(map) === sig) return;
+  chronicleSigByMap.set(map, sig);
   const list = showPts ? getVisibleChronicle(mapId) : [];
 
   const pts = list.length ? {

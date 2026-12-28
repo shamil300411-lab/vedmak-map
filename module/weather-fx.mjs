@@ -1686,20 +1686,20 @@ export function createWeatherFxController(map, stageEl, ctx) {
         if (P.vao) gl.bindVertexArray(null);
       }
 
-      // Умный пейсинг кадров: во время движения камеры или активных осадков — полный нативный VSync,
-      // а в спокойном простое (ясно/облачно/туман/лёгкий ветер) — плавные 30 FPS (0 нагрузки в 144/240 Гц!).
-      if (!isStageVisible()) {
+      // Умный пейсинг кадров: во время движения камеры или активных осадков — нативный VSync,
+      // в спокойном режиме (ясная зима/осень, облака, течение рек) — плавные ~30 FPS без 144/240 Гц простоя.
+      if (!isStageVisible() || document.hidden) {
         clearRepaintTimer();
         return;
       }
-      const hasFastParticles = mode === 1 || mode === 2;
-      if (map?.isMoving?.() || hasFastParticles) {
+      const hasActivePrecip = wk === "rain" || wk === "drizzle" || wk === "storm" || wk === "snow" || wk === "blizzard";
+      if (map?.isMoving?.() || hasActivePrecip) {
         clearRepaintTimer();
         map.triggerRepaint();
       } else if (repaintTimer === null) {
         repaintTimer = setTimeout(() => {
           repaintTimer = null;
-          if (running && isEnabled() && isStageVisible()) {
+          if (running && isEnabled() && isStageVisible() && !document.hidden) {
             map?.triggerRepaint?.();
           }
         }, 33);

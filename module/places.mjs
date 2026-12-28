@@ -852,20 +852,26 @@ export async function upgradeStampsToHd(map, signal = null) {
       const hdCell = Number(stampsAtlasHdMeta.cell) || 576;
       const hdPr = hdCell >= 500 ? 8 : 4;
       const hdPreBaked = !!stampsAtlasHdMeta.harmonized;
-      await Promise.all(hdEntries.map(async ([id, rect]) => {
+      const yieldFrame = () => new Promise(r => (typeof requestAnimationFrame === "function" ? requestAnimationFrame(r) : setTimeout(r, 0)));
+      for (let i = 0; i < hdEntries.length; i += 14) {
         if (signal?.aborted || !map.style) return;
-        const imgId = `st_${id}`;
-        const [x, y, w, h] = rect;
-        const sub = await createImageBitmap(hdBmp, x, y, w, h);
-        try {
+        const chunk = hdEntries.slice(i, i + 14);
+        await Promise.all(chunk.map(async ([id, rect]) => {
           if (signal?.aborted || !map.style) return;
-          const toned = hdPreBaked ? sub : harmonizeStampBitmap(sub, id);
-          if (map.hasImage(imgId)) map.removeImage(imgId);
-          map.addImage(imgId, toned, { pixelRatio: hdPr });
-        } finally {
-          sub.close?.();
-        }
-      }));
+          const imgId = `st_${id}`;
+          const [x, y, w, h] = rect;
+          const sub = await createImageBitmap(hdBmp, x, y, w, h);
+          try {
+            if (signal?.aborted || !map.style) return;
+            const toned = hdPreBaked ? sub : harmonizeStampBitmap(sub, id);
+            if (map.hasImage(imgId)) map.removeImage(imgId);
+            map.addImage(imgId, toned, { pixelRatio: hdPr });
+          } finally {
+            sub.close?.();
+          }
+        }));
+        if (i + 14 < hdEntries.length) await yieldFrame();
+      }
       if (!signal?.aborted && map.style) map.triggerRepaint?.();
     } catch (err) {
       if (!signal?.aborted && map?.style) console.warn("vedmak-map | hd stamps upgrade:", err);
@@ -901,51 +907,46 @@ export async function registerAllStamps(map, mapId = DEFAULT_MAP_ID, { deferHd =
       ]);
       if (signal?.aborted || !map.style) return;
 
+      const yieldFrame = () => new Promise(r => (typeof requestAnimationFrame === "function" ? requestAnimationFrame(r) : setTimeout(r, 0)));
+      const registerBatch = async (entriesList, srcBmp, pr, preBaked, skipSet) => {
+        for (let i = 0; i < entriesList.length; i += 16) {
+          if (signal?.aborted || !map.style) return;
+          const chunk = entriesList.slice(i, i + 16);
+          await Promise.all(chunk.map(async ([id, rect]) => {
+            if (signal?.aborted || !map.style) return;
+            if (skipSet?.has(id)) return;
+            const imgId = `st_${id}`;
+            if (map.hasImage(imgId)) return;
+            const [x, y, w, h] = rect;
+            const sub = await createImageBitmap(srcBmp, x, y, w, h);
+            try {
+              if (signal?.aborted || !map.style || map.hasImage(imgId)) return;
+              const toned = preBaked ? sub : harmonizeStampBitmap(sub, id);
+              map.addImage(imgId, toned, { pixelRatio: pr });
+            } finally {
+              sub.close?.();
+            }
+          }));
+          if (i + 16 < entriesList.length) await yieldFrame();
+        }
+      };
+
       const registeredHd = new Set();
       if (hdBmp && stampsAtlasHdMeta?.rects) {
         hdStampsUpgradeMap = map;
         hdStampsUpgradePromise = Promise.resolve();
         const hdEntries = Object.entries(stampsAtlasHdMeta.rects);
+        for (const [id] of hdEntries) registeredHd.add(id);
         const hdCell = Number(stampsAtlasHdMeta.cell) || 576;
         const hdPr = hdCell >= 500 ? 8 : 4;
-        const hdPreBaked = !!stampsAtlasHdMeta.harmonized;
-        await Promise.all(hdEntries.map(async ([id, rect]) => {
-          if (signal?.aborted || !map.style) return;
-          const imgId = `st_${id}`;
-          registeredHd.add(id);
-          if (map.hasImage(imgId)) return;
-          const [x, y, w, h] = rect;
-          const sub = await createImageBitmap(hdBmp, x, y, w, h);
-          try {
-            if (signal?.aborted || !map.style || map.hasImage(imgId)) return;
-            const toned = hdPreBaked ? sub : harmonizeStampBitmap(sub, id);
-            map.addImage(imgId, toned, { pixelRatio: hdPr });
-          } finally {
-            sub.close?.();
-          }
-        }));
+        await registerBatch(hdEntries, hdBmp, hdPr, !!stampsAtlasHdMeta.harmonized, null);
       }
 
       if (baseBmp && !signal?.aborted && map.style) {
         const entries = Object.entries(stampsAtlasMeta.rects);
         const cellSz = Number(stampsAtlasMeta.cell) || (entries[0]?.[1]?.[2] ?? 144);
         const pr = cellSz >= 240 ? 4 : 2;
-        const basePreBaked = !!stampsAtlasMeta.harmonized;
-        await Promise.all(entries.map(async ([id, rect]) => {
-          if (signal?.aborted || !map.style) return;
-          if (registeredHd.has(id)) return;
-          const imgId = `st_${id}`;
-          if (map.hasImage(imgId)) return;
-          const [x, y, w, h] = rect;
-          const sub = await createImageBitmap(baseBmp, x, y, w, h);
-          try {
-            if (signal?.aborted || !map.style || map.hasImage(imgId)) return;
-            const toned = basePreBaked ? sub : harmonizeStampBitmap(sub, id);
-            map.addImage(imgId, toned, { pixelRatio: pr });
-          } finally {
-            sub.close?.();
-          }
-        }));
+        await registerBatch(entries, baseBmp, pr, !!stampsAtlasMeta.harmonized, registeredHd);
         if (stampWorkCv) { stampWorkCv.width = 0; stampWorkCv.height = 0; stampWorkCv = null; stampWorkCtx = null; }
         if (signal?.aborted || !map.style) return;
         map.triggerRepaint?.();

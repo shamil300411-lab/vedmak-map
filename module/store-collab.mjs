@@ -466,24 +466,24 @@ export function onCursorEvent(fn) {
   return () => cursorListeners.delete(fn);
 }
 
-export function emitCursorMove({ lng, lat, dt = 75, mapId = DEFAULT_MAP_ID, mode = "browse" } = {}) {
+export function emitCursorMove({ lng, lat, dt = 115, mapId = DEFAULT_MAP_ID, mode = "browse" } = {}) {
   if (!hasRemoteMapPeers() || !Number.isFinite(Number(lng)) || !Number.isFinite(Number(lat)) || !game.user?.id) return;
-  game.socket?.emit?.(SOCKET_NAME, {
+  const pkt = {
     op: "cursorMove",
-    mapId,
     lng: Number(Number(lng).toFixed(4)),
     lat: Number(Number(lat).toFixed(4)),
-    dt: Math.max(20, Math.min(240, Math.round(Number(dt) || 75))),
-    mode: String(mode || "browse").slice(0, 16)
-  });
+    dt: Math.max(20, Math.min(240, Math.round(Number(dt) || 115)))
+  };
+  if (mapId && mapId !== DEFAULT_MAP_ID) pkt.mapId = mapId;
+  if (mode && mode !== "browse") pkt.mode = String(mode).slice(0, 16);
+  game.socket?.emit?.(SOCKET_NAME, pkt);
 }
 
 export function emitCursorLeave({ mapId = DEFAULT_MAP_ID } = {}) {
   if (!hasRemoteMapPeers() || !game.user?.id) return;
-  game.socket?.emit?.(SOCKET_NAME, {
-    op: "cursorLeave",
-    mapId
-  });
+  const pkt = { op: "cursorLeave" };
+  if (mapId && mapId !== DEFAULT_MAP_ID) pkt.mapId = mapId;
+  game.socket?.emit?.(SOCKET_NAME, pkt);
 }
 
 /** Отправить живой пинг на карте всем игрокам и ведущему через сокет Foundry. */
@@ -600,10 +600,10 @@ export function registerSocketHandler() {
         if (!pt) return;
         const cur = {
           op: "cursorMove",
-          mapId: msg.mapId,
+          mapId: msg.mapId || DEFAULT_MAP_ID,
           lng: pt[0],
           lat: pt[1],
-          dt: Math.max(20, Math.min(240, Math.round(Number(msg.dt) || 75))),
+          dt: Math.max(20, Math.min(240, Math.round(Number(msg.dt) || 115))),
           mode: String(msg.mode || "browse").slice(0, 16),
           userId: sender.id,
           userName: String(sender.name || (sender.isGM ? "Ведущий" : "Игрок")).slice(0, 60),
@@ -615,7 +615,7 @@ export function registerSocketHandler() {
         return;
       }
       if (!cursorListeners.size) return;
-      const cur = { op: "cursorLeave", mapId: msg.mapId, userId: sender.id };
+      const cur = { op: "cursorLeave", mapId: msg.mapId || DEFAULT_MAP_ID, userId: sender.id };
       for (const fn of cursorListeners) {
         try { fn(cur); } catch (err) { console.error(`${MOD_ID} | cursor listener error:`, err); }
       }

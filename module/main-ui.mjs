@@ -6,10 +6,11 @@
 
 import {
   MOD_ID, DEFAULT_MAP_ID, isGM, isVisibleToUser, sanitizeForUser, escHtml, getViewPrefs, setViewPrefs, emitSyncView,
-  getMapSlice, getPlannedRoute, clearPlannedRoute, getProposedRoutes, removeProposedRoute, advancePatrolTokens,
+  getPlannedRoute, clearPlannedRoute, getProposedRoutes, removeProposedRoute, advancePatrolTokens,
   isPlayerSketchesAllowed, setPlayerSketchesAllowed, canUserSketch, undoSketchStroke, clearSketches,
   undoForestEdit, clearForestEdits, getHistoryState
 } from "./store.mjs";
+import { peekMapSlice } from "./store-core.mjs";
 import { getAllVisiblePlaces } from "./places.mjs";
 import { getCanonicalRealms, getEffectiveRealm } from "./realms.mjs";
 import { getVisibleHazards } from "./hazards.mjs";
@@ -687,9 +688,11 @@ export function createMapUI(host) {
       if (!query) { searchRes.classList.remove("show"); return; }
       const mapId = host.getMapId();
       const gm = isGM();
+      const preFog = gm ? null : peekMapSlice("fog", mapId);
+      const preTokens = (!gm && preFog?.enabled && preFog.autoParty !== false) ? peekMapSlice("tokens", mapId) : null;
       const hits = [];
       for (const p of getAllVisiblePlaces(mapId)) {
-        if (!gm && !p.personal && isPointFoggedForUser(Number(p.lng), Number(p.lat), mapId)) continue;
+        if (!gm && !p.personal && isPointFoggedForUser(Number(p.lng), Number(p.lat), mapId, preFog, preTokens)) continue;
         if (String(p.ru || "").toLowerCase().includes(query)) {
           hits.push({
             kind: "place",
@@ -709,13 +712,13 @@ export function createMapUI(host) {
           if (!r) continue;
           const rLng = Number(r.label_lng ?? f.properties.label_lng);
           const rLat = Number(r.label_lat ?? f.properties.label_lat);
-          if (!gm && Number.isFinite(rLng) && Number.isFinite(rLat) && isPointFoggedForUser(rLng, rLat, mapId)) continue;
+          if (!gm && Number.isFinite(rLng) && Number.isFinite(rLat) && isPointFoggedForUser(rLng, rLat, mapId, preFog, preTokens)) continue;
           if (String(r.ru || "").toLowerCase().includes(query)) {
             hits.push({ kind: "realm", label: r.ru, sub: "Королевство", lng: rLng, lat: rLat, item: gm ? r : sanitizeForUser(r) });
           }
         }
       }
-      for (const rawCr of (getMapSlice("customRealms", mapId) || [])) {
+      for (const rawCr of (peekMapSlice("customRealms", mapId) || [])) {
         if (!isVisibleToUser(rawCr)) continue;
         const ring = Array.isArray(rawCr.coords?.[0]) ? rawCr.coords[0] : [];
         let cLng = Number(rawCr.label_lng);
@@ -729,14 +732,15 @@ export function createMapUI(host) {
           }
           if (cnt) { cLng = sx / cnt; cLat = sy / cnt; }
         }
-        if (!gm && Number.isFinite(cLng) && Number.isFinite(cLat) && isPointFoggedForUser(cLng, cLat, mapId)) continue;
+        if (!gm && Number.isFinite(cLng) && Number.isFinite(cLat) && isPointFoggedForUser(cLng, cLat, mapId, preFog, preTokens)) continue;
         const r = gm ? { ...rawCr, custom: true } : sanitizeForUser({ ...rawCr, custom: true });
         if (String(r.ru || "").toLowerCase().includes(query)) {
           hits.push({ kind: "realm", label: r.ru, sub: "Область", lng: cLng, lat: cLat, item: r });
         }
       }
-      for (const tok of (getMapSlice("tokens", mapId) || []).filter(isVisibleToUser)) {
-        if (!gm && isPointFoggedForUser(Number(tok.lng), Number(tok.lat), mapId)) continue;
+      for (const tok of (peekMapSlice("tokens", mapId) || [])) {
+        if (!isVisibleToUser(tok)) continue;
+        if (!gm && isPointFoggedForUser(Number(tok.lng), Number(tok.lat), mapId, preFog, preTokens)) continue;
         if (String(tok.name || "").toLowerCase().includes(query)) {
           hits.push({
             kind: "token",
@@ -749,7 +753,7 @@ export function createMapUI(host) {
         }
       }
       for (const hz of getVisibleHazards(mapId)) {
-        if (!gm && isPointFoggedForUser(Number(hz.lng), Number(hz.lat), mapId)) continue;
+        if (!gm && isPointFoggedForUser(Number(hz.lng), Number(hz.lat), mapId, preFog, preTokens)) continue;
         if (String(hz.name || "").toLowerCase().includes(query) || String(hz.desc || "").toLowerCase().includes(query)) {
           hits.push({
             kind: "hazard",
@@ -775,7 +779,7 @@ export function createMapUI(host) {
         }
       }
       for (const ch of getVisibleChronicle(mapId)) {
-        if (!gm && Number.isFinite(Number(ch.lng)) && Number.isFinite(Number(ch.lat)) && isPointFoggedForUser(Number(ch.lng), Number(ch.lat), mapId)) continue;
+        if (!gm && Number.isFinite(Number(ch.lng)) && Number.isFinite(Number(ch.lat)) && isPointFoggedForUser(Number(ch.lng), Number(ch.lat), mapId, preFog, preTokens)) continue;
         if (String(ch.title || "").toLowerCase().includes(query) || String(ch.text || "").toLowerCase().includes(query)) {
           hits.push({
             kind: "chronicle",
@@ -789,7 +793,7 @@ export function createMapUI(host) {
       }
       for (const a of game.actors ?? []) {
         if (!["settlement", "estate"].includes(a.type)) continue;
-        if (!isGM() && a.testUserPermission?.(game.user, "OBSERVER") === false) continue;
+        if (!gm && a.testUserPermission?.(game.user, "OBSERVER") === false) continue;
         if (String(a.name || "").toLowerCase().includes(query)) {
           hits.push({ kind: "actor", label: a.name, sub: a.type === "settlement" ? "Поселение (лист)" : "Владение (лист)", item: a });
         }
@@ -822,7 +826,13 @@ export function createMapUI(host) {
       }
       searchRes.classList.add("show");
     };
-    searchInp.addEventListener("input", e => renderSearch(e.target.value));
+    let searchTimer = 0;
+    searchInp.addEventListener("input", e => {
+      const val = e.target.value;
+      clearTimeout(searchTimer);
+      if (!val.trim()) { searchRes.classList.remove("show"); return; }
+      searchTimer = setTimeout(() => renderSearch(val), 90);
+    });
     searchInp.addEventListener("focus", e => { if (e.target.value.trim()) renderSearch(e.target.value); });
     document.addEventListener("click", e => {
       if (!curtainEl.querySelector(".vm-search-wrap")?.contains(e.target)) searchRes.classList.remove("show");

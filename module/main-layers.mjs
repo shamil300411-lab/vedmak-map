@@ -135,13 +135,8 @@ export function createLayersManager(host) {
     // а 1.89 МБ `atlas_hd.webp` (42 столицы Ultra-HD, без дублей в `atlas.webp`) — до z >= 5.5 (до появления штампов на z=6.0!).
     let baseStampsPromise = null;
     let hdTriggered = false;
-    let baseIdleTimer = 0;
-    signal?.addEventListener("abort", () => {
-      if (baseIdleTimer) { clearTimeout(baseIdleTimer); baseIdleTimer = 0; }
-    }, { once: true });
 
     const triggerBaseStamps = () => {
-      if (baseIdleTimer) { clearTimeout(baseIdleTimer); baseIdleTimer = 0; }
       if (!baseStampsPromise && !signal?.aborted && map.style) {
         baseStampsPromise = registerAllStamps(map, activeMapId, { deferHd: true, signal }).catch(() => {});
       }
@@ -166,12 +161,6 @@ export function createLayersManager(host) {
 
     map.once("idle", () => {
       loadingPillEl?.classList.remove("show");
-      if (!signal?.aborted && !baseStampsPromise) {
-        baseIdleTimer = setTimeout(() => {
-          baseIdleTimer = 0;
-          if (!signal?.aborted) triggerBaseStamps();
-        }, 1500);
-      }
       if (preset.id === DEFAULT_MAP_ID) {
         startBasePyramidPrefetch({ centerLng: preset.center[0], centerLat: preset.center[1], includeFullZ6: true });
       }
@@ -414,12 +403,16 @@ export function createLayersManager(host) {
       refreshRealmsLayer(map, activeMapId);
       return;
     }
-    if (key === "placesOverrides" || key === "customPlaces" || key === "partyPins" || key === "personalPins") {
+    if (key === "placesOverrides" || key === "customPlaces") {
       await refreshPlacesLayer(map, activeMapId);
       refreshRoadsLayer(map, activeMapId);
       refreshGroundForestClearing(map, activeMapId, true);
       refreshForestCarving(map, activeMapId);
       host.getWeatherFx()?.invalidate?.();
+      return;
+    }
+    if (key === "partyPins" || key === "personalPins") {
+      await refreshPlacesLayer(map, activeMapId);
       return;
     }
     await refreshAllLayers();

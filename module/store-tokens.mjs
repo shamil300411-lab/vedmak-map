@@ -51,6 +51,8 @@ export async function upsertToken(tok, mapId = DEFAULT_MAP_ID) {
       lat: Number(tok.lat),
       party: !!tok.party,
       gmOnly: !!tok.gmOnly,
+      ...(tok.realmId !== undefined ? { realmId: String(tok.realmId || "") } : {}),
+      ...(tok.realmName !== undefined ? { realmName: String(tok.realmName || "") } : {}),
       ...(tok.patrol ? { patrol: sanitizePatrol(tok.patrol) } : {}),
       ...(isGroup ? {
         isGroup: true,
@@ -292,8 +294,11 @@ export async function movePartyTokens(lng, lat, mapId = DEFAULT_MAP_ID) {
   });
 }
 
-export async function moveToken(tokenId, lng, lat, mapId = DEFAULT_MAP_ID) {
-  return moveTokensBatch([{ tokenId, lng, lat }], mapId);
+export async function moveToken(tokenId, lng, lat, mapId = DEFAULT_MAP_ID, opts = null) {
+  const move = { tokenId, lng, lat };
+  if (opts && opts.realmId !== undefined) move.realmId = opts.realmId;
+  if (opts && opts.realmName !== undefined) move.realmName = opts.realmName;
+  return moveTokensBatch([move], mapId);
 }
 
 /** Атомарно переместить 1 или несколько фишек (поддерживает и группы, и права игроков через сокет). */
@@ -308,6 +313,8 @@ export async function moveTokensBatch(moves, mapId = DEFAULT_MAP_ID) {
         if (!tok || !Number.isFinite(Number(m.lng)) || !Number.isFinite(Number(m.lat))) continue;
         tok.lng = Number(Number(m.lng).toFixed(4));
         tok.lat = Number(Number(m.lat).toFixed(4));
+        if (m.realmId !== undefined) tok.realmId = String(m.realmId || "");
+        if (m.realmName !== undefined) tok.realmName = String(m.realmName || "");
         moved = true;
       }
       if (!moved) return false;
@@ -321,7 +328,13 @@ export async function moveTokensBatch(moves, mapId = DEFAULT_MAP_ID) {
     const tok = list.find(t => t.id === m.tokenId);
     if (!tok || !Number.isFinite(Number(m.lng)) || !Number.isFinite(Number(m.lat))) continue;
     if (!canUserMoveToken(tok, game.user)) continue;
-    valid.push({ tokenId: tok.id, lng: Number(Number(m.lng).toFixed(4)), lat: Number(Number(m.lat).toFixed(4)) });
+    valid.push({
+      tokenId: tok.id,
+      lng: Number(Number(m.lng).toFixed(4)),
+      lat: Number(Number(m.lat).toFixed(4)),
+      ...(m.realmId !== undefined ? { realmId: String(m.realmId || "") } : {}),
+      ...(m.realmName !== undefined ? { realmName: String(m.realmName || "") } : {})
+    });
   }
   if (!valid.length) {
     ui.notifications?.warn?.("Перемещать можно только фишки и группы своих персонажей.");

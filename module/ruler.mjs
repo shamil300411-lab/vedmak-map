@@ -1044,14 +1044,10 @@ export function createRulerController(map, cardEl, ctx) {
     const warns = analyzeRouteWarnings(points, mapId);
     const unitLabel = ctx.scaleUnit?.() === "m" ? `${Math.round(km * 1000)} м` : `${Math.round(km)} км`;
     const partyPos = getPartyMapPosition(mapId);
-    const allTokens = getMapSlice("tokens", mapId).filter(isVisibleToUser);
+    const allTokens = peekMapSlice("tokens", mapId).filter(isVisibleToUser);
     const unitTokens = allTokens.filter(t => t.kind === "unit" || (t.isGroup && (t.members ?? []).some(m => m.kind === "unit")));
     let activeTargetTok = marchTarget ? (allTokens.find(t => t.id === marchTarget.tokenId) ?? null) : null;
     if (marchTarget && !activeTargetTok) marchTarget = null;
-
-    const opts = `<option value="">— точка на карте —</option>` + places
-      .map(p => `<option value="${escHtml(p.id)}">${escHtml(p.ru)}</option>`)
-      .join("");
 
     const stopsHtml = stops.length
       ? stops.map((s, idx) => {
@@ -1060,12 +1056,11 @@ export function createRulerController(map, cardEl, ctx) {
         const legChip = idx > 0
           ? `<div class="vm-ruler-leg"><button type="button" class="vm-leg-btn${isRoad ? " is-road" : ""}" data-r-toggle-leg="${idx}" title="Переключить способ прокладки этого участка (По трактам / Напрямик)"><i class="fa-solid ${isRoad ? "fa-road" : "fa-ruler"}"></i> ${isRoad ? "По трактам" : "Напрямик"}</button></div>`
           : "";
-        const customOpt = !s.placeId ? `<option value="" selected>${escHtml(s.label)}</option>` : "";
         return `${legChip}
           <div class="vm-ruler-stop" data-stop-idx="${idx}">
             <span class="vm-stop-num ${roleCls}" title="${idx === 0 ? "Старт" : (idx === stops.length - 1 ? "Финиш" : `Остановка ${idx + 1}`)}">${idx + 1}</span>
             <select class="vm-stop-sel" data-r-stop-sel="${idx}">
-              ${customOpt}${places.map(p => `<option value="${escHtml(p.id)}" ${p.id === s.placeId ? "selected" : ""}>${escHtml(p.ru)}</option>`).join("")}
+              <option value="${escHtml(s.placeId || "")}" selected>${escHtml(s.label)}</option>
             </select>
             <button type="button" class="vm-btn vm-btn-xs icon-only" data-r-stop-up="${idx}" ${idx === 0 ? "disabled" : ""} title="Поднять выше"><i class="fa-solid fa-arrow-up"></i></button>
             <button type="button" class="vm-btn vm-btn-xs icon-only" data-r-stop-down="${idx}" ${idx === stops.length - 1 ? "disabled" : ""} title="Опустить ниже"><i class="fa-solid fa-arrow-down"></i></button>
@@ -1264,7 +1259,22 @@ export function createRulerController(map, cardEl, ctx) {
       };
     }
 
+    let cachedPlaceOptsHtml = "";
+    const ensureStopOptions = sel => {
+      if (sel.dataset.pop === "1") return;
+      sel.dataset.pop = "1";
+      const i = Number(sel.dataset.rStopSel);
+      const curStop = stops[i];
+      if (!cachedPlaceOptsHtml) {
+        cachedPlaceOptsHtml = places.map(p => `<option value="${escHtml(p.id)}">${escHtml(p.ru)}</option>`).join("");
+      }
+      const customOpt = curStop && !curStop.placeId ? `<option value="">${escHtml(curStop.label)}</option>` : "";
+      sel.innerHTML = customOpt + cachedPlaceOptsHtml;
+      sel.value = curStop?.placeId || "";
+    };
     for (const sel of cardEl.querySelectorAll("[data-r-stop-sel]")) {
+      sel.addEventListener("pointerdown", () => ensureStopOptions(sel), { once: true });
+      sel.addEventListener("focus", () => ensureStopOptions(sel), { once: true });
       sel.onchange = () => {
         const i = Number(sel.dataset.rStopSel);
         const pid = sel.value;

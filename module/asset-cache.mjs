@@ -18,6 +18,7 @@ const IDB_STORE = "blobs";
 let cacheStoragePromise = null;
 let idbPromise = null;
 let worldBundlePromise = null;
+let lookupMetaPromise = null;
 let glyphPackPromise = null;
 const memJsonCache = new Map();
 
@@ -284,6 +285,29 @@ export async function fetchCachedBitmap(relOrUrl, { priority = "high", bitmapOpt
     img.onerror = err => { URL.revokeObjectURL(objUrl); reject(err); };
     img.src = objUrl;
   });
+}
+
+/**
+ * Лёгкие метаданные поиска (~8.5 КБ gzip вместо 673 КБ world_bundle на старте мира).
+ */
+export async function loadLookupMeta() {
+  if (lookupMetaPromise) return lookupMetaPromise;
+  lookupMetaPromise = (async () => {
+    try {
+      const buf = await fetchCachedGzipBuffer(
+        `${MOD_PATH}/data/lookup_meta.json.gz?v=1`,
+        null,
+        { contentType: "application/json", priority: "low" }
+      );
+      if (buf) {
+        const data = JSON.parse(new TextDecoder("utf-8").decode(buf));
+        if (data && Array.isArray(data.places)) return data;
+      }
+    } catch { /* fallback below */ }
+    const wb = await loadWorldBundle();
+    return wb ? { places: wb.places || [], realms: wb.realms?.features || [] } : null;
+  })();
+  return lookupMetaPromise;
 }
 
 /**

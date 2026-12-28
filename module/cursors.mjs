@@ -11,8 +11,8 @@ import {
   DEFAULT_MAP_ID, escHtml, getViewPrefs, onCursorEvent, emitCursorMove, emitCursorLeave, hasRemoteMapPeers
 } from "./store.mjs";
 
-const EMIT_INTERVAL_MS = 75;   // ~13 Гц поток только при наличии других зрителей карты (гасит сетевой шторм!)
-const INTERP_DELAY_MS = 95;    // Джиттер-буфер для сглаживания на 60–240 Гц
+const EMIT_INTERVAL_MS = 115;   // ~8.7 Гц при наличии других зрителей карты (гасит сетевой шторм на Radmin VPN, плавность держит сплайн)
+const INTERP_DELAY_MS = 115;    // Джиттер-буфер для плавного сплайна Катмулла–Рома на 60–240 Гц
 const MIN_DELTA_DEG = 0.0008;  // Игнорируем субпиксельный тремор мыши
 const IDLE_FADE_MS = 4500;     // Плавное исчезновение после 4.5 с покоя
 const IDLE_REMOVE_MS = 5200;
@@ -307,7 +307,7 @@ export function createLiveCursorsController(map, stageEl, ctx) {
   }
 
   const onMouseMove = e => {
-    if (!isEnabled() || !ctx.isOpen?.() || !hasRemoteMapPeers()) return;
+    if (document.hidden || !isEnabled() || !ctx.isOpen?.() || !hasRemoteMapPeers()) return;
     if (isUi(e.target)) {
       if (sentActive) notifyLeave();
       return;
@@ -338,6 +338,10 @@ export function createLiveCursorsController(map, stageEl, ctx) {
     emitCursorLeave({ mapId: ctx.mapId?.() || DEFAULT_MAP_ID });
   }
 
+  const onVisibilityChange = () => {
+    if (document.hidden) notifyLeave();
+  };
+  document.addEventListener("visibilitychange", onVisibilityChange);
   stageEl.addEventListener("mousemove", onMouseMove);
   stageEl.addEventListener("mouseleave", notifyLeave);
 
@@ -361,6 +365,7 @@ export function createLiveCursorsController(map, stageEl, ctx) {
       map.off("move", onMapMove);
       map.off("resize", onWindowResize);
       window.removeEventListener("resize", onWindowResize);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       stageEl.removeEventListener("mousedown", onStageMouseDown);
       stageEl.removeEventListener("mousemove", onMouseMove);
       stageEl.removeEventListener("mouseleave", notifyLeave);

@@ -13,6 +13,7 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -84,7 +85,26 @@ execFileSync(process.execPath, [
   "--log-level=warning"
 ], { cwd: PARENT, stdio: "inherit" });
 
-// 3. Минифицированный CSS (`styles/continent-map.min.css`)
+// 3.5. Компактные метаданные поиска (data/lookup_meta.json.gz ~8.5 КБ вместо полного 673 КБ world_bundle на ready)
+const wbPath = path.join(ROOT, "data", "world_bundle.json");
+const lmOut = path.join(ROOT, "data", "lookup_meta.json.gz");
+if (!check && fs.existsSync(wbPath)) {
+  const wb = JSON.parse(fs.readFileSync(wbPath, "utf8"));
+  const meta = {
+    places: (wb.places || []).map(p => ({
+      id: p.id, ru: p.ru, lng: p.lng, lat: p.lat, tier: p.tier, minZoom: p.minZoom,
+      stamp: p.stamp, naval: p.naval, realm: p.realm,
+      actorUuid: p.actorUuid, sceneUuid: p.sceneUuid, journalUuid: p.journalUuid,
+      tomeUuids: p.tomeUuids, gmOnly: p.gmOnly
+    })),
+    realms: (wb.realms?.features || []).map(f => ({ properties: f.properties }))
+  };
+  const nextLm = zlib.gzipSync(Buffer.from(JSON.stringify(meta)), { level: 9 });
+  const prevLm = fs.existsSync(lmOut) ? fs.readFileSync(lmOut) : null;
+  if (!prevLm || !prevLm.equals(nextLm)) fs.writeFileSync(lmOut, nextLm);
+}
+
+// 4. Минифицированный CSS (`styles/continent-map.min.css`)
 const cssEntry = `@imp` + `ort "./continent-map.css";`;
 const cssBuf = execFileSync(process.execPath, [
   esbuild,

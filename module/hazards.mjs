@@ -3,12 +3,13 @@
  * категориями, уровнем угрозы, ссылкой на журнал и жёсткой изоляцией gmOnly от игроков).
  */
 
-import { DEFAULT_MAP_ID, isVisibleToUser, sanitizeForUser, getViewPrefs } from "./store.mjs";
-import { peekMapSlice } from "./store-core.mjs";
-import { isPointFoggedForUser } from "./fog.mjs";
+import { DEFAULT_MAP_ID, isGM, isVisibleToUser, sanitizeForUser, getViewPrefs } from "./store.mjs";
+import { peekMapSlice, getStoreRevision } from "./store-core.mjs";
+import { isPointFoggedForUser, getFogPlayerSig } from "./fog.mjs";
 import { queryWarStateAt } from "./war-zones.mjs";
 
 const EMPTY_FC = { type: "FeatureCollection", features: [] };
+const hazardsSigByMap = new WeakMap();
 
 export const HAZARD_CATEGORIES = {
   monster:   { label: "Логово чудовища",      color: "#c4472e", icon: "fa-skull" },
@@ -106,6 +107,9 @@ export function refreshHazardsLayer(map, mapId = DEFAULT_MAP_ID) {
   if (!map || !map.getSource("vm-src-hazards")) return;
   const prefs = getViewPrefs();
   const visible = prefs.showHazards !== false;
+  const sig = `${mapId}|${isGM() ? 1 : 0}|${visible ? 1 : 0}|${getStoreRevision("hazards")}|${getStoreRevision("warZones")}|${visible ? getFogPlayerSig(mapId) : ""}`;
+  if (hazardsSigByMap.get(map) === sig) return;
+  hazardsSigByMap.set(map, sig);
   const list = visible ? getVisibleHazards(mapId) : [];
 
   const polys = list.length ? {

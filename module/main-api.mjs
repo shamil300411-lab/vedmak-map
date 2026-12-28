@@ -12,7 +12,7 @@ import {
 } from "./store-collab.mjs";
 import { exportCampaignState, importCampaignState } from "./store-backup.mjs";
 import { advancePatrolTokens } from "./store-tokens.mjs";
-import { loadWorldBundle } from "./asset-cache.mjs";
+import { loadLookupMeta } from "./asset-cache.mjs";
 import { queryWarStateAt } from "./war-zones.mjs";
 
 export function normalizeTitle(s) {
@@ -22,16 +22,16 @@ export function normalizeTitle(s) {
 let liteMetaPromise = null;
 let cachedLitePlaces = [];
 
-/** Лёгкая загрузка только метаданных поселений и держав из world_bundle (0 WASM, 0 геральдики, 0 дорог/рек!). */
+/** Лёгкая загрузка только метаданных поселений и держав (lookup_meta.json.gz ~8.5 КБ; 0 WASM, 0 дорог/рек!). */
 export function loadLightweightLookupMeta() {
   if (!liteMetaPromise) {
-    liteMetaPromise = loadWorldBundle()
-      .then(bundle => {
-        if (!bundle) return { places: [], realms: [] };
-        cachedLitePlaces = Array.isArray(bundle.places) ? bundle.places : [];
+    liteMetaPromise = loadLookupMeta()
+      .then(meta => {
+        if (!meta) return { places: [], realms: [] };
+        cachedLitePlaces = Array.isArray(meta.places) ? meta.places : [];
         return {
           places: cachedLitePlaces,
-          realms: Array.isArray(bundle.realms?.features) ? bundle.realms.features : []
+          realms: Array.isArray(meta.realms) ? meta.realms : (Array.isArray(meta.realms?.features) ? meta.realms.features : [])
         };
       })
       .catch(() => ({ places: [], realms: [] }));
@@ -510,6 +510,7 @@ export function registerFoundryIntegrations(host) {
 
     const doc = app?.document;
     if (!doc?.uuid || !element) return;
+    if (!["Actor", "Scene", "JournalEntry"].includes(doc.documentName)) return;
     const hdr = element.querySelector?.(".window-header");
     if (!hdr || hdr.querySelector("[data-vm-doc-locate]")) return;
     loadLightweightLookupMeta().then(meta => {

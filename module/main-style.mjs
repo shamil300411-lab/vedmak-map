@@ -201,8 +201,9 @@ export const CONTINENT_PRESET = {
 };
 
 export function computeMapPixelRatio() {
-  // Строго кратное 2.0 (для тайлов 512×512 @ tileSize:256 — точный 1:1 нативный пиксель без дробного 0.75× мыла!).
-  return Math.min(2.5, Math.max(window.devicePixelRatio || 1, 2));
+  // На Retina/HiDPI сохраняем нативный DPR (до 2.25), а на 1080p/1440p (dpr=1) берём 1.5 вместо 2.0:
+  // при тайлах 512×512 текст и штампы остаются чёткими, а площадь фрагментных шейдеров падает на ~44%.
+  return Math.min(2.25, Math.max(window.devicePixelRatio || 1, 1.5));
 }
 
 /**

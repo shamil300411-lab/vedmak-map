@@ -5,7 +5,7 @@
 
 import { MOD_ID, DEFAULT_MAP_ID, WORLD_KEYS, DEFAULT_BORDER_PALETTE, isGM, assertGM } from "./store-defaults.mjs";
 import {
-  getMapSlice, setMapSlice, isValidSliceShape, beginHistoryBatch, endHistoryBatch, emitStoreChange, setBackupScheduler
+  getMapSlice, peekMapSlice, setMapSlice, isValidSliceShape, beginHistoryBatch, endHistoryBatch, emitStoreChange, setBackupScheduler
 } from "./store-core.mjs";
 
 const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype"]);
@@ -136,6 +136,19 @@ function stripGmSecretsFromSnapshot(snap) {
   };
 }
 
+function peekCampaignState(mapId = DEFAULT_MAP_ID) {
+  const data = {};
+  for (const key of WORLD_KEYS) data[key] = peekMapSlice(key, mapId);
+  return {
+    schema: "vedmak-map/v2",
+    moduleVersion: game.modules?.get?.(MOD_ID)?.version || "1.0.0",
+    worldId: game.world?.id || "",
+    mapId,
+    exportedAt: new Date().toISOString(),
+    data
+  };
+}
+
 export function exportCampaignState(mapId = DEFAULT_MAP_ID) {
   assertGM("экспорт состояния карты");
   const data = {};
@@ -219,19 +232,22 @@ export function scheduleCampaignBackup(mapId = DEFAULT_MAP_ID) {
   const tid = setTimeout(() => {
     if (backupTimers.get(mapId) === tid) backupTimers.delete(mapId);
     writeCampaignBackupNow(mapId).catch(() => {});
-  }, 1200);
+  }, 4500);
   backupTimers.set(mapId, tid);
 }
 
 export async function writeCampaignBackupNow(mapId = DEFAULT_MAP_ID, opts = {}) {
   if (!isGM()) return false;
   clearPendingBackupTimer(mapId);
-  const snap = opts?.preSnap || exportCampaignState(mapId);
+  const snap = opts?.preSnap || peekCampaignState(mapId);
   const dataHash = opts?.preHash || hashBackupData(snap.data);
+  let prevHash = null;
+  try { prevHash = localStorage.getItem(localBackupHashKey(mapId)); } catch { /* ignore */ }
   const fullJson = JSON.stringify(snap);
   try {
     localStorage.setItem(localBackupKey(mapId), fullJson);
   } catch { /* quota */ }
+  if (prevHash === dataHash && !opts?.forceUpload) return true;
 
   // Файлы в worlds/<worldId>/ доступны игрокам по прямому HTTP-URL Foundry — пишем туда копию БЕЗ gmOnly и gmNotes
   const publicSnap = stripGmSecretsFromSnapshot(snap);
@@ -291,7 +307,7 @@ export async function readAutoBackup(mapId = DEFAULT_MAP_ID) {
  */
 export async function ensureCampaignBackupSynced(mapId = DEFAULT_MAP_ID) {
   if (!isGM()) return false;
-  const cur = exportCampaignState(mapId);
+  const cur = peekCampaignState(mapId);
   if (hasMeaningfulCampaignData(cur.data)) {
     const dataHash = hashBackupData(cur.data);
     let lastHash = null;

@@ -116,7 +116,7 @@ function hasAnyHydroOrRoadInTile(z, tx, ty, mapId = DEFAULT_MAP_ID) {
   return false;
 }
 
-const CACHE_MAX_PER_KIND = 140; // ~16 МБ ОЗУ в сумме (вся база z4-z6 = 108 тайлов + 32 горячих z7-z8; остальное в IDB/CacheStorage за ~1 мс!)
+const CACHE_MAX_PER_KIND = 220; // ~24 МБ ОЗУ (вся база z4-z6 = 108 тайлов + 112 горячих z7-z8; остальное в IDB/CacheStorage за ~1 мс!)
 
 const caches = {
   ground: new Map(),
